@@ -164,8 +164,8 @@ public class LoadBalancerController {
         int concurrency = body == null ? requests : body.getOrDefault("concurrency", requests);
         if (requests < 1 || requests > 10000)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request count must be between 1 and 10000");
-        if (concurrency < 1 || concurrency > 5000 || concurrency > requests)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Concurrency must be between 1 and the request count (maximum 5000)");
+        if (concurrency < 1 || concurrency > 10000 || concurrency > requests)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Concurrency must be between 1 and the request count (maximum 10000)");
         AtomicInteger succeeded = new AtomicInteger();
         long startedAt = System.nanoTime();
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
