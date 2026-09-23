@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.time.Instant;
 
 @RestController
 public class BookingController {
@@ -12,7 +13,25 @@ public class BookingController {
     @Value("${server.port}")
     private int port;
 
+    @Value("${server.name:Server}")
+    private String serverName;
+
     public BookingController(SeatRepository repo) { this.repo = repo; }
+
+    @GetMapping("/health")
+    public Map<String, String> health() {
+        return Map.of("server", serverName, "status", "UP");
+    }
+
+    @GetMapping("/api/hello")
+    public Map<String, String> hello() {
+        return Map.of("server", serverName, "message", "Hello from " + serverName);
+    }
+
+    @GetMapping("/api/data")
+    public Map<String, Object> data() {
+        return Map.of("server", serverName, "port", port, "status", "UP", "timestamp", Instant.now().toString());
+    }
 
     @PostMapping("/book")
     public Map<String, Object> book(@RequestParam String seat) throws InterruptedException {

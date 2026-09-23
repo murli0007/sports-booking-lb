@@ -1,0 +1,19 @@
+package com.example.load_balancer;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class BackendServer {
+    private final String name;
+    private final String url;
+    private final AtomicInteger active = new AtomicInteger();
+    private volatile boolean healthy;
+
+    public BackendServer(String name, String url) { this.name = name; this.url = url; }
+    public String getName() { return name; }
+    public String getUrl() { return url; }
+    public int getActiveConnections() { return active.get(); }
+    public boolean isHealthy() { return healthy; }
+    public void setHealthy(boolean healthy) { this.healthy = healthy; }
+    public void begin() { active.incrementAndGet(); }
+    public void end() { active.updateAndGet(value -> Math.max(0, value - 1)); }
+}

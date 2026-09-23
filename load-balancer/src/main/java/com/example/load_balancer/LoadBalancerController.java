@@ -4,12 +4,17 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 
 import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @CrossOrigin(origins = "*")
 public class LoadBalancerController {
 
     private final RestClient client = RestClient.create();
+    private final RoutingService routing;
+
+    public LoadBalancerController(RoutingService routing) { this.routing = routing; }
 
     private final List<String> servers = List.of(
             "http://localhost:8081",
@@ -110,6 +115,20 @@ public class LoadBalancerController {
     @GetMapping("/health")
     public String health() {
         return "Load Balancer is running";
+    }
+
+    @GetMapping("/api/proxy/{*path}")
+    public Object proxy(@PathVariable String path) {
+        try { return routing.get(path); }
+        catch (NoHealthyBackendException e) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage()); }
+    }
+
+    @GetMapping("/api/servers")
+    public List<Map<String, Object>> serverStatus() {
+        return routing.servers().stream().map(server -> Map.<String, Object>of(
+                "name", server.getName(), "url", server.getUrl(),
+                "status", server.isHealthy() ? "HEALTHY" : "UNHEALTHY",
+                "activeConnections", server.getActiveConnections())).toList();
     }
 
     @GetMapping("/api/seats")
