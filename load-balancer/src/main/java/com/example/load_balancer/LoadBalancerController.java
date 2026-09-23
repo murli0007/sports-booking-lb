@@ -4,8 +4,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.IntStream;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -161,14 +161,51 @@ public class LoadBalancerController {
     @PostMapping("/api/traffic/generate")
     public Map<String, Object> generateTraffic(@RequestBody(required = false) Map<String, Integer> body) {
         int requests = body == null ? 100 : body.getOrDefault("requests", 100);
-        if (requests < 1 || requests > 5000)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request count must be between 1 and 5000");
+        int concurrency = body == null ? requests : body.getOrDefault("concurrency", requests);
+        if (requests < 1 || requests > 10000)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request count must be between 1 and 10000");
+        if (concurrency < 1 || concurrency > 5000 || concurrency > requests)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Concurrency must be between 1 and the request count (maximum 5000)");
         AtomicInteger succeeded = new AtomicInteger();
-        IntStream.range(0, requests).parallel().forEach(i -> {
-            try { routing.get("/api/hello"); succeeded.incrementAndGet(); }
-            catch (NoHealthyBackendException ignored) { }
-        });
+        long startedAt = System.nanoTime();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int offset = 0; offset < requests; offset += concurrency) {
+                int waveSize = Math.min(concurrency, requests - offset);
+                CountDownLatch ready = new CountDownLatch(waveSize);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<?>> futures = new ArrayList<>(waveSize);
+                for (int i = 0; i < waveSize; i++) {
+                    futures.add(executor.submit(() -> {
+                        ready.countDown();
+                        try {
+                            if (!start.await(15, TimeUnit.SECONDS)) return;
+                            routing.get("/api/hello");
+                            succeeded.incrementAndGet();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        } catch (RuntimeException ignored) {
+                            // Count the failed request in the response below.
+                        }
+                    }));
+                }
+                if (!ready.await(15, TimeUnit.SECONDS)) {
+                    start.countDown();
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Timed out preparing the concurrent request burst");
+                }
+                start.countDown();
+                for (Future<?> future : futures) future.get();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Traffic generation was interrupted");
+        } catch (ExecutionException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "A generated request could not be completed");
+        }
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+        double requestsPerSecond = elapsedMs == 0 ? succeeded.get() : succeeded.get() * 1000.0 / elapsedMs;
         return Map.of("requested", requests, "succeeded", succeeded.get(), "failed", requests - succeeded.get(),
+                "concurrency", concurrency, "elapsedMs", elapsedMs,
+                "requestsPerSecond", Math.round(requestsPerSecond * 10.0) / 10.0,
                 "statistics", metrics.summary());
     }
 

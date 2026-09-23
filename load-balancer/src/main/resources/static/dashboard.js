@@ -186,18 +186,21 @@ async function changeAlgorithm() {
 
 async function generateTraffic() {
   const input = $('request-count');
-  const requests = Math.min(5000, Math.max(1, Number.parseInt(input.value, 10) || 1));
+  const requests = Math.min(10000, Math.max(1, Number.parseInt(input.value, 10) || 1));
   input.value = requests;
+  const concurrencyInput = $('concurrency-count');
+  const concurrency = Math.min(requests, 5000, Math.max(1, Number.parseInt(concurrencyInput.value, 10) || 1));
+  concurrencyInput.value = concurrency;
   const button = $('generate-button');
   const result = $('traffic-result');
   button.disabled = true;
-  button.querySelector('.generate-text').textContent = `Sending ${number(requests)} requests…`;
+  button.querySelector('.generate-text').textContent = `Launching ${number(concurrency)} together…`;
   result.className = 'traffic-result';
-  result.textContent = 'Traffic is being routed through the selected strategy.';
+  result.textContent = `Preparing ${number(requests)} requests with ${number(concurrency)} in flight at once.`;
   try {
-    const data = await api('/api/traffic/generate', { method: 'POST', body: JSON.stringify({ requests }) });
+    const data = await api('/api/traffic/generate', { method: 'POST', body: JSON.stringify({ requests, concurrency }) });
     result.className = `traffic-result ${data.failed ? 'error' : 'success'}`;
-    result.textContent = `${number(data.succeeded)} succeeded${data.failed ? ` · ${number(data.failed)} failed` : ''}`;
+    result.textContent = `${number(data.succeeded)} succeeded${data.failed ? ` · ${number(data.failed)} failed` : ''} · ${number(data.concurrency)} in flight · ${number(data.requestsPerSecond)} req/s · ${number(data.elapsedMs)} ms`;
     showToast(`Generated ${number(data.succeeded)} routed requests`);
     previousTotal = null;
     await refreshDashboard();
@@ -207,7 +210,7 @@ async function generateTraffic() {
     showToast(error.message);
   } finally {
     button.disabled = false;
-    button.querySelector('.generate-text').textContent = 'Generate traffic';
+    button.querySelector('.generate-text').textContent = 'Launch request burst';
   }
 }
 
@@ -220,7 +223,9 @@ $('generate-button').addEventListener('click', generateTraffic);
 $('refresh-button').addEventListener('click', refreshDashboard);
 $('servers-refresh').addEventListener('click', refreshDashboard);
 $('decrease-count').addEventListener('click', () => { $('request-count').value = Math.max(1, Number($('request-count').value || 1) - 10); });
-$('increase-count').addEventListener('click', () => { $('request-count').value = Math.min(5000, Number($('request-count').value || 0) + 10); });
+$('increase-count').addEventListener('click', () => { $('request-count').value = Math.min(10000, Number($('request-count').value || 0) + 10); });
+$('decrease-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.max(1, Number($('concurrency-count').value || 1) - 10); });
+$('increase-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.min(5000, Number($('concurrency-count').value || 0) + 10); });
 document.querySelectorAll('.side-nav a[href^="#"]').forEach((link) => link.addEventListener('click', () => {
   document.querySelectorAll('.side-nav .nav-item').forEach((item) => item.classList.remove('active'));
   link.classList.add('active');
