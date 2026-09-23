@@ -1,0 +1,231 @@
+const $ = (id) => document.getElementById(id);
+const number = (value) => new Intl.NumberFormat().format(Number(value || 0));
+const points = Array(30).fill(0);
+let previousTotal = null;
+let toastTimer;
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options,
+  });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try { message = (await response.json()).message || message; } catch (_) { /* response is not JSON */ }
+    throw new Error(message);
+  }
+  return response.json();
+}
+
+function showToast(message) {
+  const toast = $('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+function setCluster(servers) {
+  const healthy = servers.filter((server) => server.status === 'HEALTHY').length;
+  $('healthy-count').textContent = healthy;
+  $('server-count').textContent = servers.length;
+  $('cluster-label').textContent = healthy === servers.length ? 'ALL SYSTEMS UP' : healthy === 0 ? 'OFFLINE' : 'DEGRADED';
+  $('cluster-copy').textContent = healthy === servers.length
+    ? 'All backend nodes are responding.'
+    : `${healthy} of ${servers.length} backend nodes healthy.`;
+  $('cluster-progress').style.width = `${servers.length ? (healthy / servers.length) * 100 : 0}%`;
+  $('health-caption').textContent = healthy === servers.length ? 'All systems operational' : `${servers.length - healthy} server${servers.length - healthy === 1 ? '' : 's'} unavailable`;
+  const dot = document.querySelector('.cluster-top .live-dot');
+  dot.style.background = healthy === servers.length ? 'var(--green)' : healthy ? 'var(--orange)' : 'var(--red)';
+}
+
+function renderServers(servers) {
+  const rows = $('server-rows');
+  rows.replaceChildren();
+  if (!servers.length) {
+    rows.innerHTML = '<tr><td colspan="5" class="loading-row">No backend servers are configured.</td></tr>';
+    return;
+  }
+  servers.forEach((server) => {
+    const healthy = server.status === 'HEALTHY';
+    const port = new URL(server.url).port || (new URL(server.url).protocol === 'https:' ? '443' : '80');
+    const row = document.createElement('tr');
+    row.innerHTML = `<td><div class="server-name"><span class="server-glyph">⌘</span>${escapeHtml(server.name)}</div></td>
+      <td><span class="status-pill ${healthy ? 'up' : 'down'}"><i></i>${healthy ? 'HEALTHY' : 'UNHEALTHY'}</span></td>
+      <td class="table-number">${number(server.requests)}</td><td class="table-number">${number(server.activeConnections)}</td>
+      <td class="endpoint">${escapeHtml(new URL(server.url).hostname)}:${escapeHtml(port)}</td>`;
+    rows.appendChild(row);
+  });
+  setCluster(servers);
+  renderDistribution(servers);
+}
+
+function renderDistribution(servers) {
+  const total = servers.reduce((sum, server) => sum + Number(server.requests || 0), 0);
+  $('distribution-total').textContent = number(total);
+  const circumference = 389.56;
+  let offset = 0;
+  const colors = ['#a18fff', '#53d5b1', '#63aaff'];
+  servers.slice(0, 3).forEach((server, index) => {
+    const circle = $(`donut-${index + 1}`);
+    const share = total ? Number(server.requests || 0) / total : 0;
+    const length = Math.max(share * circumference - (share ? 3 : 0), 0);
+    circle.style.strokeDasharray = `${length} ${circumference - length}`;
+    circle.style.strokeDashoffset = `${-offset}`;
+    offset += share * circumference;
+  });
+  const list = $('distribution-list');
+  list.replaceChildren();
+  if (!total) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-distribution';
+    empty.textContent = 'Generate traffic to see distribution';
+    list.appendChild(empty);
+    return;
+  }
+  servers.forEach((server, index) => {
+    const row = document.createElement('div');
+    row.className = 'distribution-row';
+    const share = Math.round((Number(server.requests || 0) / total) * 100);
+    row.innerHTML = `<i style="background:${colors[index % colors.length]}"></i><span>${escapeHtml(server.name)} <span style="color:#758198">${share}%</span></span><b>${number(server.requests)}</b>`;
+    list.appendChild(row);
+  });
+}
+
+function renderActivity(requests) {
+  const rows = $('request-rows');
+  rows.replaceChildren();
+  if (!requests.length) {
+    rows.innerHTML = '<tr><td colspan="5" class="loading-row">No requests yet. Generate traffic to see activity.</td></tr>';
+    return;
+  }
+  requests.forEach((request) => {
+    const row = document.createElement('tr');
+    const failed = request.status === 'FAILED';
+    const time = new Date(request.time);
+    row.innerHTML = `<td><span class="request-status ${failed ? 'failed' : ''}">● ${failed ? 'FAILED' : 'SUCCESS'}</span></td>
+      <td>${escapeHtml(request.server)}</td><td class="request-route">GET ${escapeHtml(request.path)}</td>
+      <td class="table-number">${number(request.latencyMs)} ms</td><td class="request-time">${Number.isNaN(time.getTime()) ? '—' : time.toLocaleTimeString()}</td>`;
+    rows.appendChild(row);
+  });
+}
+
+function renderChart() {
+  const width = 720;
+  const height = 170;
+  const max = Math.max(2.5, Math.ceil(Math.max(...points) / 2.5) * 2.5);
+  const coords = points.map((point, index) => [index * width / (points.length - 1), height - (point / max) * height]);
+  const line = coords.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  $('chart-line').setAttribute('d', line);
+  $('chart-area').setAttribute('d', `${line} L${width} ${height} L0 ${height} Z`);
+  $('chart-point').setAttribute('cx', coords.at(-1)[0]);
+  $('chart-point').setAttribute('cy', coords.at(-1)[1]);
+  $('rps-value').textContent = (points.slice(-5).reduce((sum, point) => sum + point, 0) / 5).toFixed(1);
+}
+
+function renderMetrics(metrics) {
+  const total = Number(metrics.totalRequests || 0);
+  $('total-requests').textContent = number(total);
+  $('failed-requests').textContent = number(metrics.failedRequests);
+  $('avg-latency').textContent = number(metrics.averageLatencyMs);
+  const delta = previousTotal === null ? 0 : Math.max(0, total - previousTotal);
+  points.push(delta / 2);
+  points.shift();
+  previousTotal = total;
+  renderChart();
+}
+
+async function refreshDashboard() {
+  try {
+    const [servers, metrics, requests] = await Promise.all([
+      api('/api/servers'), api('/api/metrics'), api('/api/metrics/requests'),
+    ]);
+    renderServers(servers);
+    renderMetrics(metrics);
+    renderActivity(requests);
+    $('last-updated').textContent = `Updated ${new Date().toLocaleTimeString()}`;
+    $('last-updated').classList.remove('offline');
+  } catch (error) {
+    $('last-updated').textContent = 'API unavailable';
+    $('last-updated').classList.add('offline');
+    $('cluster-label').textContent = 'API OFFLINE';
+    $('cluster-copy').textContent = 'Start the load balancer to connect.';
+  }
+}
+
+async function loadConfig() {
+  try {
+    const config = await api('/api/config');
+    $('algorithm-select').value = config.algorithm;
+  } catch (_) { /* the status banner reports an unavailable API */ }
+  updateAlgorithmHint();
+}
+
+function updateAlgorithmHint() {
+  const hints = {
+    ROUND_ROBIN: 'Requests rotate evenly across healthy servers.',
+    LEAST_CONNECTIONS: 'New requests go to the server with the fewest active connections.',
+    WEIGHTED_ROUND_ROBIN: 'Traffic follows a 5 : 3 : 2 server weight ratio.',
+  };
+  $('algorithm-hint').textContent = hints[$('algorithm-select').value];
+}
+
+async function changeAlgorithm() {
+  const select = $('algorithm-select');
+  select.disabled = true;
+  try {
+    const config = await api('/api/config/algorithm', { method: 'PUT', body: JSON.stringify({ algorithm: select.value }) });
+    select.value = config.algorithm;
+    updateAlgorithmHint();
+    showToast(`Algorithm changed to ${select.options[select.selectedIndex].text}`);
+  } catch (error) {
+    showToast(error.message);
+    await loadConfig();
+  } finally { select.disabled = false; }
+}
+
+async function generateTraffic() {
+  const input = $('request-count');
+  const requests = Math.min(5000, Math.max(1, Number.parseInt(input.value, 10) || 1));
+  input.value = requests;
+  const button = $('generate-button');
+  const result = $('traffic-result');
+  button.disabled = true;
+  button.querySelector('.generate-text').textContent = `Sending ${number(requests)} requests…`;
+  result.className = 'traffic-result';
+  result.textContent = 'Traffic is being routed through the selected strategy.';
+  try {
+    const data = await api('/api/traffic/generate', { method: 'POST', body: JSON.stringify({ requests }) });
+    result.className = `traffic-result ${data.failed ? 'error' : 'success'}`;
+    result.textContent = `${number(data.succeeded)} succeeded${data.failed ? ` · ${number(data.failed)} failed` : ''}`;
+    showToast(`Generated ${number(data.succeeded)} routed requests`);
+    previousTotal = null;
+    await refreshDashboard();
+  } catch (error) {
+    result.className = 'traffic-result error';
+    result.textContent = error.message;
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+    button.querySelector('.generate-text').textContent = 'Generate traffic';
+  }
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+}
+
+$('algorithm-select').addEventListener('change', changeAlgorithm);
+$('generate-button').addEventListener('click', generateTraffic);
+$('refresh-button').addEventListener('click', refreshDashboard);
+$('servers-refresh').addEventListener('click', refreshDashboard);
+$('decrease-count').addEventListener('click', () => { $('request-count').value = Math.max(1, Number($('request-count').value || 1) - 10); });
+$('increase-count').addEventListener('click', () => { $('request-count').value = Math.min(5000, Number($('request-count').value || 0) + 10); });
+document.querySelectorAll('.side-nav a[href^="#"]').forEach((link) => link.addEventListener('click', () => {
+  document.querySelectorAll('.side-nav .nav-item').forEach((item) => item.classList.remove('active'));
+  link.classList.add('active');
+}));
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString(); }, 1000);
+loadConfig();
+refreshDashboard();
+setInterval(refreshDashboard, 2000);

@@ -4,6 +4,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -13,8 +15,9 @@ public class LoadBalancerController {
 
     private final RestClient client = RestClient.create();
     private final RoutingService routing;
+    private final MetricsService metrics;
 
-    public LoadBalancerController(RoutingService routing) { this.routing = routing; }
+    public LoadBalancerController(RoutingService routing, MetricsService metrics) { this.routing = routing; this.metrics = metrics; }
 
     private final List<String> servers = List.of(
             "http://localhost:8081",
@@ -128,7 +131,42 @@ public class LoadBalancerController {
         return routing.servers().stream().map(server -> Map.<String, Object>of(
                 "name", server.getName(), "url", server.getUrl(),
                 "status", server.isHealthy() ? "HEALTHY" : "UNHEALTHY",
-                "activeConnections", server.getActiveConnections())).toList();
+                "activeConnections", server.getActiveConnections(),
+                "requests", metrics.requestsFor(server.getName()))).toList();
+    }
+
+    @GetMapping("/api/metrics")
+    public Map<String, Object> metrics() { return metrics.summary(); }
+
+    @GetMapping("/api/metrics/requests")
+    public List<Map<String, Object>> recentRequests() { return metrics.recent(); }
+
+    @GetMapping("/api/metrics/servers")
+    public List<Map<String, Object>> serverMetrics() { return serverStatus(); }
+
+    @GetMapping("/api/config")
+    public Map<String, String> config() { return Map.of("algorithm", routing.getAlgorithm()); }
+
+    @PutMapping("/api/config/algorithm")
+    public Map<String, String> configureAlgorithm(@RequestBody Map<String, String> body) {
+        String algorithm = body.getOrDefault("algorithm", "");
+        try { routing.setAlgorithm(algorithm); }
+        catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage()); }
+        return config();
+    }
+
+    @PostMapping("/api/traffic/generate")
+    public Map<String, Object> generateTraffic(@RequestBody(required = false) Map<String, Integer> body) {
+        int requests = body == null ? 100 : body.getOrDefault("requests", 100);
+        if (requests < 1 || requests > 5000)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request count must be between 1 and 5000");
+        AtomicInteger succeeded = new AtomicInteger();
+        IntStream.range(0, requests).parallel().forEach(i -> {
+            try { routing.get("/api/hello"); succeeded.incrementAndGet(); }
+            catch (NoHealthyBackendException ignored) { }
+        });
+        return Map.of("requested", requests, "succeeded", succeeded.get(), "failed", requests - succeeded.get(),
+                "statistics", metrics.summary());
     }
 
     @GetMapping("/api/seats")

@@ -1,528 +1,80 @@
-<!DOCTYPE html>
-<html>
-
+<!doctype html>
+<html lang="en">
 <head>
-    <title>Sports Event Cloud Platform</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Pulse · Network Traffic Balancer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
-
-<body>
-
-<!-- NAVBAR -->
-
-<nav class="navbar">
-
-    <div class="logo">
-        🏟️ SportX
+<body class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span><span>pulse<span class="brand-dot">.</span></span></a>
+    <div class="workspace"><span class="workspace-icon">N</span><span><b>CN PBL project</b><small>Network infrastructure</small></span><span class="chevron">⌄</span></div>
+    <p class="nav-label">WORKSPACE</p>
+    <nav class="side-nav">
+      <a class="nav-item active" href="#overview"><span class="nav-icon">▦</span>Overview</a>
+      <a class="nav-item" href="#servers"><span class="nav-icon">⌘</span>Backend servers</a>
+      <a class="nav-item" href="#traffic"><span class="nav-icon">↗</span>Traffic lab</a>
+      <a class="nav-item" href="/booking.html"><span class="nav-icon">▤</span>Booking demo</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="cluster-card"><div class="cluster-top"><span class="live-dot"></span><b>Cluster status</b><span id="cluster-label">CONNECTING</span></div><p id="cluster-copy">Checking backend health…</p><div class="cluster-track"><span id="cluster-progress"></span></div></div>
+      <div class="profile"><div class="avatar">CN</div><span><b>Network Lab</b><small>Local environment</small></span><span class="more">···</span></div>
     </div>
-
-    <div class="nav-links">
-        <a href="#events">Events</a>
-        <a href="/admin.html">Admin Dashboard</a>
-    </div>
-
-</nav>
-
-
-<!-- HERO -->
-
-<section class="hero">
-
-    <div class="hero-content">
-
-        <p class="tag">COMPUTER NETWORKS PBL</p>
-
-        <h1>
-            Sports Event<br>
-            <span>Cloud Platform</span>
-        </h1>
-
-        <p>
-            Book tickets seamlessly while our network
-            load balancer distributes traffic across
-            multiple servers.
-        </p>
-
-        <button onclick="document.getElementById('events').scrollIntoView({behavior:'smooth'})">
-            Explore Events ↓
-        </button>
-
-    </div>
-
-</section>
-
-
-<!-- EVENTS -->
-
-<section id="events" class="events-section">
-
-    <div class="section-heading">
-
-        <p class="small-title">LIVE & UPCOMING</p>
-
-        <h2>Choose Your Event</h2>
-
-        <p>
-            Experience smooth ticket booking even during
-            high-traffic events.
-        </p>
-
-    </div>
-
-
-    <div class="events-grid">
-
-
-        <!-- CRICKET -->
-
-        <div class="event-card">
-
-            <div class="event-image">
-
-                <img
-                    src="https://images.unsplash.com/photo-1774199786667-15f694d807a5?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1200"
-                    alt="Cricket stadium">
-
-                <span class="live-badge">
-                    🔴 BOOKING OPEN
-                </span>
-
-            </div>
-
-            <div class="event-content">
-
-                <span class="sport">🏏 CRICKET</span>
-
-                <h3>Championship Cricket Night</h3>
-
-                <p>🏟️ Arun Jaitley Stadium</p>
-
-                <p>📅 15 October 2026 &nbsp; • &nbsp; 7:30 PM</p>
-
-                <div class="event-bottom">
-
-                    <strong>From ₹499</strong>
-
-                    <button
-                        class="book-now"
-                        onclick="openBooking('Championship Cricket Night')">
-                        BOOK NOW
-                    </button>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <!-- FOOTBALL -->
-
-        <div class="event-card">
-
-            <div class="event-image">
-
-                <img
-                    src="https://images.unsplash.com/photo-1769859178068-499236cb9a87?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1200"
-                    alt="Football stadium">
-
-                <span class="live-badge">
-                    🔴 BOOKING OPEN
-                </span>
-
-            </div>
-
-            <div class="event-content">
-
-                <span class="sport">⚽ FOOTBALL</span>
-
-                <h3>National Football League</h3>
-
-                <p>🏟️ City Sports Arena</p>
-
-                <p>📅 22 October 2026 &nbsp; • &nbsp; 6:00 PM</p>
-
-                <div class="event-bottom">
-
-                    <strong>From ₹399</strong>
-
-                    <button
-                        class="book-now"
-                        onclick="openBooking('National Football League')">
-                        BOOK NOW
-                    </button>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <!-- TENNIS -->
-
-        <div class="event-card">
-
-            <div class="event-image">
-
-                <img
-                    src="https://images.unsplash.com/photo-1780087585348-681c2bee2634?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1200"
-                    alt="Tennis stadium">
-
-                <span class="coming-badge">
-                    COMING SOON
-                </span>
-
-            </div>
-
-            <div class="event-content">
-
-                <span class="sport">🎾 TENNIS</span>
-
-                <h3>International Tennis Masters</h3>
-
-                <p>🏟️ Grand Tennis Arena</p>
-
-                <p>📅 Coming Soon</p>
-
-                <div class="event-bottom">
-
-                    <strong>Stay Tuned</strong>
-
-                    <button class="coming-btn" disabled>
-                        COMING SOON
-                    </button>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <!-- BASKETBALL -->
-
-        <div class="event-card">
-
-            <div class="event-image">
-
-                <img
-                    src="https://images.unsplash.com/photo-1771882856158-c8e083134ee3?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1200"
-                    alt="Basketball arena">
-
-                <span class="coming-badge">
-                    COMING SOON
-                </span>
-
-            </div>
-
-            <div class="event-content">
-
-                <span class="sport">🏀 BASKETBALL</span>
-
-                <h3>Pro Basketball Night</h3>
-
-                <p>🏟️ Indoor Sports Arena</p>
-
-                <p>📅 Coming Soon</p>
-
-                <div class="event-bottom">
-
-                    <strong>Stay Tuned</strong>
-
-                    <button class="coming-btn" disabled>
-                        COMING SOON
-                    </button>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- BOOKING SECTION -->
-
-<section id="booking" class="booking-section">
-
-    <button class="back-btn" onclick="closeBooking()">
-        ← Back to Events
-    </button>
-
-    <div class="booking-header">
-
-        <span class="sport">🎟️ TICKET BOOKING</span>
-
-        <h2 id="eventTitle">
-            Select Your Seat
-        </h2>
-
-        <p>
-            Choose your preferred seat and complete your booking.
-        </p>
-
-    </div>
-
-
-    <!-- LEGEND -->
-
-    <div class="legend">
-
-        <span>
-            <i class="legend-seat available"></i>
-            Available
-        </span>
-
-        <span>
-            <i class="legend-seat selected"></i>
-            Selected
-        </span>
-
-        <span>
-            <i class="legend-seat booked"></i>
-            Booked
-        </span>
-
-    </div>
-
-
-    <!-- SEATS -->
-
-    <div id="seats" class="seats">
-
-        Loading seats...
-
-    </div>
-
-
-    <div class="booking-panel">
-
-        <h3 id="selected">
-            Selected Seat: None
-        </h3>
-
-        <button
-            class="confirm-btn"
-            onclick="bookSeat()">
-
-            🎟️ BOOK TICKET
-
-        </button>
-
-        <p id="result"></p>
-
-    </div>
-
-</section>
-
-
-<footer>
-
-    <p>
-        SportX — Sports Event Cloud Platform
-    </p>
-
-    <p>
-        Computer Networks PBL • Load Balancing Simulation
-    </p>
-
-</footer>
-
-
-<script>
-
-let selectedSeat = null;
-
-let selectedEvent = "";
-
-
-function openBooking(eventName) {
-
-    selectedEvent = eventName;
-
-    document.getElementById("eventTitle").innerText =
-        eventName;
-
-    document.getElementById("events").style.display =
-        "none";
-
-    document.querySelector(".hero").style.display =
-        "none";
-
-    document.getElementById("booking").style.display =
-        "block";
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
-
-    loadSeats();
-}
-
-
-function closeBooking() {
-
-    document.getElementById("booking").style.display =
-        "none";
-
-    document.getElementById("events").style.display =
-        "block";
-
-    document.querySelector(".hero").style.display =
-        "flex";
-
-    selectedSeat = null;
-
-    document.getElementById("result").innerHTML = "";
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
-
-}
-
-
-async function loadSeats() {
-
-    const container =
-        document.getElementById("seats");
-
-    container.innerHTML =
-        "Loading seats...";
-
-    try {
-
-        const response =
-            await fetch("/api/seats");
-
-        const seats =
-            await response.json();
-
-        container.innerHTML = "";
-
-        seats.slice(0, 50).forEach(seat => {
-
-            const button =
-                document.createElement("button");
-
-            button.innerText =
-                seat.id;
-
-            button.className =
-                "seat " +
-                (seat.booked
-                    ? "booked"
-                    : "available");
-
-            if (!seat.booked) {
-
-                button.onclick = () => {
-
-                    selectedSeat =
-                        seat.id;
-
-                    document
-                        .querySelectorAll(".seat")
-                        .forEach(s =>
-                            s.classList.remove("selected")
-                        );
-
-                    button.classList.add("selected");
-
-                    document.getElementById("selected")
-                        .innerText =
-                        "Selected Seat: " +
-                        selectedSeat;
-
-                };
-
-            }
-
-            container.appendChild(button);
-
-        });
-
-    } catch (error) {
-
-        container.innerHTML =
-            "Unable to load seats.";
-
-    }
-
-}
-
-
-async function bookSeat() {
-
-    if (!selectedSeat) {
-
-        alert("Please select a seat first.");
-
-        return;
-
-    }
-
-
-    const response =
-        await fetch(
-            `/book?seat=${selectedSeat}`,
-            {
-                method: "POST"
-            }
-        );
-
-
-    const result =
-        await response.json();
-
-
-    const resultBox =
-        document.getElementById("result");
-
-
-    if (result.success) {
-
-        resultBox.innerHTML =
-
-            `✅ Booking Successful!<br>
-             <strong>${selectedEvent}</strong><br>
-             Seat: ${result.seat}<br>
-             Server: ${result.server}<br>
-             Latency: ${result.latency}`;
-
-        resultBox.className =
-            "success";
-
-    } else {
-
-        resultBox.innerHTML =
-            "❌ Booking Failed — Seat already booked.";
-
-        resultBox.className =
-            "error";
-
-    }
-
-
-    selectedSeat = null;
-
-    document.getElementById("selected")
-        .innerText =
-        "Selected Seat: None";
-
-
-    loadSeats();
-
-}
-
-</script>
-
+  </aside>
+
+  <main class="main-content" id="overview">
+    <header class="topbar"><div class="breadcrumbs"><span>Workspace</span><b>/</b><strong>Overview</strong></div><div class="top-actions"><span class="updated"><i class="live-dot"></i><span id="last-updated">Waiting for API</span></span><button class="icon-button" id="refresh-button" aria-label="Refresh data" title="Refresh">↻</button><a class="top-link" href="/booking.html">Open demo <span>↗</span></a></div></header>
+    <section class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span>NETWORK OPERATIONS</div><h1>Traffic overview<span class="heading-period">.</span></h1><p class="subtitle">Your traffic, distributed intelligently across the cluster.</p></div><div class="heading-right"><span class="env-pill"><span class="env-dot"></span>LOCAL CLUSTER</span><span class="mono" id="clock">--:--:--</span></div></section>
+
+    <section class="metric-grid" aria-label="Traffic summary">
+      <article class="metric-card"><div class="metric-head"><span>Total requests</span><span class="metric-icon purple">↗</span></div><div class="metric-value" id="total-requests">—</div><div class="metric-foot"><span class="metric-note">Since this session started</span><span class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></article>
+      <article class="metric-card"><div class="metric-head"><span>Healthy servers</span><span class="metric-icon green">⌘</span></div><div class="metric-value"><span id="healthy-count">—</span><small class="value-unit">/ 3</small></div><div class="metric-foot"><span class="status-foot"><i class="live-dot"></i><span id="health-caption">Waiting for health checks</span></span></div></article>
+      <article class="metric-card"><div class="metric-head"><span>Average latency</span><span class="metric-icon blue">◷</span></div><div class="metric-value"><span id="avg-latency">—</span><small class="value-unit">ms</small></div><div class="metric-foot"><span class="metric-note">Across successful requests</span></div></article>
+      <article class="metric-card"><div class="metric-head"><span>Failed requests</span><span class="metric-icon orange">!</span></div><div class="metric-value" id="failed-requests">—</div><div class="metric-foot"><span class="metric-note">Unavailable or failed upstream</span></div></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel chart-panel">
+        <div class="panel-heading"><div><div class="panel-title">Request activity</div><div class="panel-desc">Live throughput <span class="small-separator">·</span> rolling 60 seconds</div></div><div class="chart-key"><span><i class="key-dot violet"></i>Requests / sec</span><span class="live-tag"><i></i>LIVE</span></div></div>
+        <div class="chart-stat"><strong id="rps-value">0.0</strong><span>req / sec</span><span class="chart-stat-note">10 second rolling average</span></div>
+        <div class="chart-wrap"><div class="chart-ylabels"><span>10</span><span>7.5</span><span>5</span><span>2.5</span><span>0</span></div><svg id="activity-chart" viewBox="0 0 720 180" preserveAspectRatio="none" role="img" aria-label="Requests per second over the last minute"><defs><linearGradient id="area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#a78bfa" stop-opacity=".28"/><stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/></linearGradient></defs><g class="chart-grid"><path d="M0 10H720M0 50H720M0 90H720M0 130H720M0 170H720"/></g><path id="chart-area" d=""/><path id="chart-line" d=""/><circle id="chart-point" cx="720" cy="170" r="4"/></svg></div><div class="chart-xlabels"><span>60s ago</span><span>45s</span><span>30s</span><span>15s</span><span>now</span></div>
+      </article>
+
+      <article class="panel distribution-panel">
+        <div class="panel-heading"><div><div class="panel-title">Traffic distribution</div><div class="panel-desc">Requests by backend</div></div><span class="more-button">···</span></div>
+        <div class="donut-wrap"><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="Request distribution across servers"><circle class="donut-bg" cx="80" cy="80" r="62"/><circle id="donut-1" class="donut-segment seg-one" cx="80" cy="80" r="62"/><circle id="donut-2" class="donut-segment seg-two" cx="80" cy="80" r="62"/><circle id="donut-3" class="donut-segment seg-three" cx="80" cy="80" r="62"/></svg><div class="donut-center"><strong id="distribution-total">0</strong><span>requests</span></div></div>
+        <div id="distribution-list" class="distribution-list"><div class="empty-distribution">Traffic will appear here</div></div>
+      </article>
+    </section>
+
+    <section class="lower-grid" id="servers">
+      <article class="panel servers-panel">
+        <div class="panel-heading"><div><div class="panel-title">Backend servers <span class="count-chip" id="server-count">3</span></div><div class="panel-desc">Health checks every 3 seconds</div></div><button class="text-button" id="servers-refresh">Refresh <span>↻</span></button></div>
+        <div class="table-scroll"><table><thead><tr><th>SERVER</th><th>STATUS</th><th>REQUESTS</th><th>ACTIVE</th><th>ENDPOINT</th></tr></thead><tbody id="server-rows"><tr><td colspan="5" class="loading-row">Connecting to the load balancer…</td></tr></tbody></table></div>
+        <div class="panel-foot"><span><i class="live-dot"></i>Health status updates automatically</span><span class="mono">/api/servers</span></div>
+      </article>
+
+      <article class="panel controls-panel" id="traffic">
+        <div class="panel-heading"><div><div class="panel-title">Traffic lab</div><div class="panel-desc">Configure and generate load</div></div><span class="lab-icon">⌁</span></div>
+        <label class="field-label" for="algorithm-select">ROUTING ALGORITHM</label><div class="select-wrap"><select id="algorithm-select"><option value="ROUND_ROBIN">Round robin</option><option value="LEAST_CONNECTIONS">Least connections</option><option value="WEIGHTED_ROUND_ROBIN">Weighted round robin</option></select><span>⌄</span></div>
+        <p class="algorithm-hint" id="algorithm-hint">Requests rotate evenly across healthy servers.</p>
+        <div class="field-divider"></div><label class="field-label" for="request-count">REQUEST VOLUME</label><div class="request-control"><button id="decrease-count" aria-label="Decrease request count">−</button><input id="request-count" type="number" min="1" max="5000" value="100"><button id="increase-count" aria-label="Increase request count">+</button><span>requests</span></div>
+        <button id="generate-button" class="generate-button"><span class="generate-icon">▶</span><span class="generate-text">Generate traffic</span><span class="generate-arrow">↗</span></button><div id="traffic-result" class="traffic-result" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <section class="panel activity-panel">
+      <div class="panel-heading"><div><div class="panel-title">Recent requests</div><div class="panel-desc">Latest requests routed through the load balancer</div></div><span class="live-tag"><i></i>UPDATING</span></div>
+      <div class="table-scroll"><table class="activity-table"><thead><tr><th>STATUS</th><th>BACKEND</th><th>ROUTE</th><th>LATENCY</th><th>TIME</th></tr></thead><tbody id="request-rows"><tr><td colspan="5" class="loading-row">No requests yet. Generate traffic to see activity.</td></tr></tbody></table></div>
+    </section>
+    <footer class="page-footer"><span>Pulse <b>·</b> Intelligent Network Traffic Load Balancer</span><span>Built for Computer Networks PBL <span class="footer-heart">✳</span></span></footer>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="dashboard.js"></script>
 </body>
-
 </html>

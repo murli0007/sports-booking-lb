@@ -5,9 +5,11 @@ Computer Networks PBL project. The repository began as a seat booking/load balan
 ## Current milestone
 
 - Backend endpoints: `GET /health`, `GET /api/hello`, `GET /api/data`.
-- Load balancer: `GET /api/proxy/**` and `GET /api/servers`.
+- Live dashboard served at `http://localhost:8080/` with server health, traffic distribution, latency, recent requests, and a rolling activity chart.
+- Load balancer APIs: `GET /api/proxy/**`, `GET /api/servers`, `GET /api/metrics`, `GET /api/metrics/requests`, and `GET /api/config`.
+- Change strategy with `PUT /api/config/algorithm` and generate real concurrent requests with `POST /api/traffic/generate`.
 - Health checks run every 3 seconds by default. Unhealthy nodes are skipped; if every node is unavailable, the proxy returns HTTP 503.
-- Existing `/book`, `/api/seats`, and dashboard demo endpoints remain available.
+- The booking demo remains available at `http://localhost:8080/booking.html`; existing `/book` and `/api/seats` endpoints remain available.
 
 ## Run locally
 
