@@ -4,9 +4,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Service
 public class RoutingService {
@@ -17,25 +20,13 @@ public class RoutingService {
     private final AtomicLong sequence = new AtomicLong();
     private final Object selectionLock = new Object();
     private volatile String algorithm = "ROUND_ROBIN";
-    private static final int[] WEIGHTS = {5, 3, 2};
 
     public RoutingService(ServerRegistry registry, HealthMonitor monitor, MetricsService metrics) {
         this.registry = registry; this.monitor = monitor; this.metrics = metrics;
     }
 
     public Object get(String path) {
-        List<BackendServer> all = registry.all();
-        List<BackendServer> healthy = new ArrayList<>();
-        for (BackendServer server : all) {
-            if (server.isHealthy() || monitor.checkNow(server)) healthy.add(server);
-        }
-        if (healthy.isEmpty()) { metrics.recordFailure(path); throw new NoHealthyBackendException(); }
-
-        List<BackendServer> candidates;
-        synchronized (selectionLock) {
-            candidates = orderedCandidates(healthy, all);
-            candidates.get(0).begin();
-        }
+        List<BackendServer> candidates = selectCandidates(path);
         for (int index = 0; index < candidates.size(); index++) {
             BackendServer server = candidates.get(index);
             if (index > 0) server.begin();
@@ -50,6 +41,46 @@ public class RoutingService {
         }
         metrics.recordFailure(path);
         throw new NoHealthyBackendException();
+    }
+
+    public Map<String, Object> postBooking(String slotId) {
+        String path = "/book";
+        List<BackendServer> candidates = selectCandidates(path);
+        for (int index = 0; index < candidates.size(); index++) {
+            BackendServer server = candidates.get(index);
+            if (index > 0) server.begin();
+            long start = System.nanoTime();
+            try {
+                var uri = UriComponentsBuilder.fromUriString(server.getUrl()).path(path)
+                        .queryParam("seat", slotId).build().encode(StandardCharsets.UTF_8).toUri();
+                Map<?, ?> response = client.post().uri(uri).retrieve().body(Map.class);
+                long latency = (System.nanoTime() - start) / 1_000_000;
+                metrics.recordSuccess(server, latency, path);
+                Map<String, Object> routed = new java.util.HashMap<>();
+                if (response != null) response.forEach((key, value) -> routed.put(String.valueOf(key), value));
+                routed.put("serverName", server.getName());
+                routed.put("latencyMs", latency);
+                return routed;
+            } catch (Exception ignored) {
+                server.setHealthy(false);
+            } finally { server.end(); }
+        }
+        metrics.recordFailure(path);
+        throw new NoHealthyBackendException();
+    }
+
+    private List<BackendServer> selectCandidates(String path) {
+        List<BackendServer> all = registry.all();
+        List<BackendServer> healthy = new ArrayList<>();
+        for (BackendServer server : all) {
+            if (server.isHealthy() || monitor.checkNow(server)) healthy.add(server);
+        }
+        if (healthy.isEmpty()) { metrics.recordFailure(path); throw new NoHealthyBackendException(); }
+        synchronized (selectionLock) {
+            List<BackendServer> candidates = orderedCandidates(healthy, all);
+            candidates.get(0).begin();
+            return candidates;
+        }
     }
 
     private List<BackendServer> orderedCandidates(List<BackendServer> healthy, List<BackendServer> all) {

@@ -16,8 +16,11 @@ public class LoadBalancerController {
     private final RestClient client = RestClient.create();
     private final RoutingService routing;
     private final MetricsService metrics;
+    private final BookingService bookings;
 
-    public LoadBalancerController(RoutingService routing, MetricsService metrics) { this.routing = routing; this.metrics = metrics; }
+    public LoadBalancerController(RoutingService routing, MetricsService metrics, BookingService bookings) {
+        this.routing = routing; this.metrics = metrics; this.bookings = bookings;
+    }
 
     private final List<String> servers = List.of(
             "http://localhost:8081",
@@ -167,6 +170,25 @@ public class LoadBalancerController {
         });
         return Map.of("requested", requests, "succeeded", succeeded.get(), "failed", requests - succeeded.get(),
                 "statistics", metrics.summary());
+    }
+
+    @GetMapping("/api/bookings/availability")
+    public List<Map<String, Object>> bookingAvailability(@RequestParam String venueId, @RequestParam String date) {
+        try { return bookings.availability(venueId, date); }
+        catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage()); }
+    }
+
+    @PostMapping("/api/bookings")
+    public BookingService.Booking createBooking(@RequestBody Map<String, String> body) {
+        try {
+            return bookings.reserve(body.get("venueId"), body.get("date"), body.get("time"), body.get("customerName"));
+        } catch (BookingService.SlotAlreadyBookedException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+        } catch (NoHealthyBackendException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     @GetMapping("/api/seats")

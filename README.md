@@ -1,15 +1,17 @@
 # Intelligent Network Traffic Load Balancer
 
-Computer Networks PBL project. The repository began as a seat booking/load balancing demo; the current milestone preserves that demo and adds independently configurable backend instances, health checks, failover, and a generic round-robin proxy.
+Computer Networks PBL project: a sports venue booking site backed by a health-aware network load balancer and three independently configurable backend instances.
 
 ## Current milestone
 
 - Backend endpoints: `GET /health`, `GET /api/hello`, `GET /api/data`.
-- Live dashboard served at `http://localhost:8080/` with server health, traffic distribution, latency, recent requests, and a rolling activity chart.
-- Load balancer APIs: `GET /api/proxy/**`, `GET /api/servers`, `GET /api/metrics`, `GET /api/metrics/requests`, and `GET /api/config`.
+- Sports venue booking site served at `http://localhost:8080/`: choose a venue, date, and available time slot. A confirmed booking is routed to one backend and shows which node handled it.
+- Live network dashboard at `http://localhost:8080/dashboard.html` with server health, traffic distribution, latency, recent requests, and a rolling activity chart.
+- Load balancer APIs: `GET /api/proxy/**`, `GET /api/servers`, `GET /api/metrics`, `GET /api/metrics/requests`, `GET /api/config`, `GET /api/bookings/availability`, and `POST /api/bookings`.
 - Change strategy with `PUT /api/config/algorithm` and generate real concurrent requests with `POST /api/traffic/generate`.
 - Health checks run every 3 seconds by default. Unhealthy nodes are skipped; if every node is unavailable, the proxy returns HTTP 503.
-- The booking demo remains available at `http://localhost:8080/booking.html`; existing `/book` and `/api/seats` endpoints remain available.
+- Existing `/book` and `/api/seats` endpoints remain available. Demo time slot reservations are coordinated in the load balancer process so simultaneous attempts for the same venue/date/time cannot both succeed.
+- Time slot reservations and metrics are in memory for this demonstration. Restarting the load balancer clears them; PostgreSQL persistence is a planned milestone.
 
 ## Run locally
 
@@ -39,4 +41,4 @@ Stop one backend to see the balancer skip it, then restart it to see it rejoin a
 
 ## Next roadmap milestones
 
-Add strategy implementations for least connections and weighted round robin, then request metrics, PostgreSQL persistence, traffic generation, the dashboard's real-time data, containerization, and measured algorithm comparisons. Performance results should come from actual runs.
+Add PostgreSQL persistence for bookings, configuration, and request logs; replace dashboard polling with server-sent events; containerize the services; then compare algorithms with measured load runs. Record results from actual runs rather than estimates.

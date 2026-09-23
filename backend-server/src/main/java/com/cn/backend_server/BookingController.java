@@ -36,6 +36,7 @@ public class BookingController {
     @PostMapping("/book")
     public Map<String, Object> book(@RequestParam String seat) throws InterruptedException {
         Thread.sleep(ThreadLocalRandom.current().nextInt(50, 200));   // simulate processing time
+        if (!repo.existsById(seat)) repo.save(new Seat(seat));
         boolean ok = repo.book(seat) == 1;
         return Map.of("success", ok, "seat", seat, "server", port);
     }

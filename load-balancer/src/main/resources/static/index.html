@@ -1,80 +1,55 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
-  <title>Pulse · Network Traffic Balancer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101a3a">
+  <title>SportX · Book your game time</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span><span>pulse<span class="brand-dot">.</span></span></a>
-    <div class="workspace"><span class="workspace-icon">N</span><span><b>CN PBL project</b><small>Network infrastructure</small></span><span class="chevron">⌄</span></div>
-    <p class="nav-label">WORKSPACE</p>
-    <nav class="side-nav">
-      <a class="nav-item active" href="#overview"><span class="nav-icon">▦</span>Overview</a>
-      <a class="nav-item" href="#servers"><span class="nav-icon">⌘</span>Backend servers</a>
-      <a class="nav-item" href="#traffic"><span class="nav-icon">↗</span>Traffic lab</a>
-      <a class="nav-item" href="/booking.html"><span class="nav-icon">▤</span>Booking demo</a>
-    </nav>
-    <div class="sidebar-bottom">
-      <div class="cluster-card"><div class="cluster-top"><span class="live-dot"></span><b>Cluster status</b><span id="cluster-label">CONNECTING</span></div><p id="cluster-copy">Checking backend health…</p><div class="cluster-track"><span id="cluster-progress"></span></div></div>
-      <div class="profile"><div class="avatar">CN</div><span><b>Network Lab</b><small>Local environment</small></span><span class="more">···</span></div>
-    </div>
-  </aside>
+<body class="sportx-page">
+  <nav class="sportx-nav"><a class="sportx-brand" href="/"><span>🏟️</span> SportX</a><div class="sportx-nav-links"><a href="#venues">Venues</a><a href="#how-it-works">How it works</a><a class="ops-link" href="/dashboard.html">Load balancer dashboard <span>↗</span></a></div><button id="mobile-menu" class="mobile-menu" aria-label="Open menu">☰</button></nav>
 
-  <main class="main-content" id="overview">
-    <header class="topbar"><div class="breadcrumbs"><span>Workspace</span><b>/</b><strong>Overview</strong></div><div class="top-actions"><span class="updated"><i class="live-dot"></i><span id="last-updated">Waiting for API</span></span><button class="icon-button" id="refresh-button" aria-label="Refresh data" title="Refresh">↻</button><a class="top-link" href="/booking.html">Open demo <span>↗</span></a></div></header>
-    <section class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span>NETWORK OPERATIONS</div><h1>Traffic overview<span class="heading-period">.</span></h1><p class="subtitle">Your traffic, distributed intelligently across the cluster.</p></div><div class="heading-right"><span class="env-pill"><span class="env-dot"></span>LOCAL CLUSTER</span><span class="mono" id="clock">--:--:--</span></div></section>
-
-    <section class="metric-grid" aria-label="Traffic summary">
-      <article class="metric-card"><div class="metric-head"><span>Total requests</span><span class="metric-icon purple">↗</span></div><div class="metric-value" id="total-requests">—</div><div class="metric-foot"><span class="metric-note">Since this session started</span><span class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></article>
-      <article class="metric-card"><div class="metric-head"><span>Healthy servers</span><span class="metric-icon green">⌘</span></div><div class="metric-value"><span id="healthy-count">—</span><small class="value-unit">/ 3</small></div><div class="metric-foot"><span class="status-foot"><i class="live-dot"></i><span id="health-caption">Waiting for health checks</span></span></div></article>
-      <article class="metric-card"><div class="metric-head"><span>Average latency</span><span class="metric-icon blue">◷</span></div><div class="metric-value"><span id="avg-latency">—</span><small class="value-unit">ms</small></div><div class="metric-foot"><span class="metric-note">Across successful requests</span></div></article>
-      <article class="metric-card"><div class="metric-head"><span>Failed requests</span><span class="metric-icon orange">!</span></div><div class="metric-value" id="failed-requests">—</div><div class="metric-foot"><span class="metric-note">Unavailable or failed upstream</span></div></article>
+  <main>
+    <section class="sport-hero">
+      <div class="hero-sheen"></div><div class="sport-hero-inner">
+        <div class="hero-copy"><div class="hero-kicker"><span></span> SPORTS VENUE BOOKING · POWERED BY NETWORK LOAD BALANCING</div>
+          <h1>Your next game<br>starts <em>here.</em></h1>
+          <p>Find your field. Pick your time. Get straight to the game. Our booking network routes every request to a healthy server, even when everyone books at once.</p>
+          <div class="hero-actions"><a class="primary-cta" href="#venues">Explore venues <span>↓</span></a><a class="secondary-cta" href="#how-it-works"><span class="play-icon">▶</span> See how it works</a></div>
+          <div class="hero-proof"><div class="proof-avatars"><i>🏏</i><i>⚽</i><i>🎾</i></div><div><strong id="hero-request-count">—</strong><span> bookings routed through the network</span></div></div>
+        </div>
+        <div class="hero-status-card"><div class="hero-status-head"><span class="hero-status-dot"></span> BOOKING NETWORK <span id="hero-network-state">CONNECTING</span></div><div class="hero-status-title">Your booking is in good hands.</div><div class="hero-server-stack"><div><span class="mini-server-icon">01</span><span><b>Booking server 01</b><small>Round robin · 8081</small></span><i id="hero-health-1"></i></div><div><span class="mini-server-icon">02</span><span><b>Booking server 02</b><small>Round robin · 8082</small></span><i id="hero-health-2"></i></div><div><span class="mini-server-icon">03</span><span><b>Booking server 03</b><small>Round robin · 8083</small></span><i id="hero-health-3"></i></div></div><a href="/dashboard.html" class="status-card-link">View live network activity <span>↗</span></a></div>
+      </div>
+      <a href="#venues" class="scroll-cue"><span></span> SCROLL TO FIND YOUR FIELD</a>
     </section>
 
-    <section class="content-grid">
-      <article class="panel chart-panel">
-        <div class="panel-heading"><div><div class="panel-title">Request activity</div><div class="panel-desc">Live throughput <span class="small-separator">·</span> rolling 60 seconds</div></div><div class="chart-key"><span><i class="key-dot violet"></i>Requests / sec</span><span class="live-tag"><i></i>LIVE</span></div></div>
-        <div class="chart-stat"><strong id="rps-value">0.0</strong><span>req / sec</span><span class="chart-stat-note">10 second rolling average</span></div>
-        <div class="chart-wrap"><div class="chart-ylabels"><span>10</span><span>7.5</span><span>5</span><span>2.5</span><span>0</span></div><svg id="activity-chart" viewBox="0 0 720 180" preserveAspectRatio="none" role="img" aria-label="Requests per second over the last minute"><defs><linearGradient id="area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#a78bfa" stop-opacity=".28"/><stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/></linearGradient></defs><g class="chart-grid"><path d="M0 10H720M0 50H720M0 90H720M0 130H720M0 170H720"/></g><path id="chart-area" d=""/><path id="chart-line" d=""/><circle id="chart-point" cx="720" cy="170" r="4"/></svg></div><div class="chart-xlabels"><span>60s ago</span><span>45s</span><span>30s</span><span>15s</span><span>now</span></div>
-      </article>
-
-      <article class="panel distribution-panel">
-        <div class="panel-heading"><div><div class="panel-title">Traffic distribution</div><div class="panel-desc">Requests by backend</div></div><span class="more-button">···</span></div>
-        <div class="donut-wrap"><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="Request distribution across servers"><circle class="donut-bg" cx="80" cy="80" r="62"/><circle id="donut-1" class="donut-segment seg-one" cx="80" cy="80" r="62"/><circle id="donut-2" class="donut-segment seg-two" cx="80" cy="80" r="62"/><circle id="donut-3" class="donut-segment seg-three" cx="80" cy="80" r="62"/></svg><div class="donut-center"><strong id="distribution-total">0</strong><span>requests</span></div></div>
-        <div id="distribution-list" class="distribution-list"><div class="empty-distribution">Traffic will appear here</div></div>
-      </article>
+    <section class="venue-section" id="venues"><div class="section-topline"><span>01 / FIND YOUR VENUE</span><span>CHOOSE A SPORT. PICK A TIME. PLAY.</span></div>
+      <div class="venue-heading"><div><h2>Make room<br>for <em>game time.</em></h2><p>Quality fields, easy booking, and your next match just a few clicks away.</p></div><div class="venue-live"><span class="pulse-dot"></span><span id="venue-live-text">Checking venue availability</span></div></div>
+      <div class="venue-grid">
+        <article class="venue-card"><div class="venue-photo cricket-photo"><span class="venue-tag">CRICKET</span><span class="venue-price">FROM ₹1,200<span> / HOUR</span></span><span class="photo-number">01</span></div><div class="venue-info"><div class="venue-title-row"><div><h3>Arun Jaitley Stadium</h3><p>Feroz Shah Kotla Grounds <span>·</span> New Delhi</p></div><span class="venue-rating">★ 4.9</span></div><div class="venue-meta"><span>◷ 6 time slots daily</span><span>♧ Turf · Floodlights</span></div><button class="venue-book-button" data-venue="arun-jaitley">Choose a time <span>↗</span></button></div></article>
+        <article class="venue-card"><div class="venue-photo football-photo"><span class="venue-tag">FOOTBALL</span><span class="venue-price">FROM ₹900<span> / HOUR</span></span><span class="photo-number">02</span></div><div class="venue-info"><div class="venue-title-row"><div><h3>City Football Arena</h3><p>Andheri Sports District <span>·</span> Mumbai</p></div><span class="venue-rating">★ 4.8</span></div><div class="venue-meta"><span>◷ 6 time slots daily</span><span>♧ 5-a-side · 7-a-side</span></div><button class="venue-book-button" data-venue="city-arena">Choose a time <span>↗</span></button></div></article>
+        <article class="venue-card"><div class="venue-photo multi-photo"><span class="venue-tag">MULTI-SPORT</span><span class="venue-price">FROM ₹700<span> / HOUR</span></span><span class="photo-number">03</span></div><div class="venue-info"><div class="venue-title-row"><div><h3>Riverside Sports Complex</h3><p>Whitefield Athletic Park <span>·</span> Bengaluru</p></div><span class="venue-rating">★ 4.7</span></div><div class="venue-meta"><span>◷ 6 time slots daily</span><span>♧ Football · Tennis · More</span></div><button class="venue-book-button" data-venue="riverside-complex">Choose a time <span>↗</span></button></div></article>
+      </div>
     </section>
 
-    <section class="lower-grid" id="servers">
-      <article class="panel servers-panel">
-        <div class="panel-heading"><div><div class="panel-title">Backend servers <span class="count-chip" id="server-count">3</span></div><div class="panel-desc">Health checks every 3 seconds</div></div><button class="text-button" id="servers-refresh">Refresh <span>↻</span></button></div>
-        <div class="table-scroll"><table><thead><tr><th>SERVER</th><th>STATUS</th><th>REQUESTS</th><th>ACTIVE</th><th>ENDPOINT</th></tr></thead><tbody id="server-rows"><tr><td colspan="5" class="loading-row">Connecting to the load balancer…</td></tr></tbody></table></div>
-        <div class="panel-foot"><span><i class="live-dot"></i>Health status updates automatically</span><span class="mono">/api/servers</span></div>
-      </article>
+    <section class="booking-section-new" id="booking"><div class="booking-wrap"><div class="booking-intro"><div class="section-topline"><span>02 / RESERVE YOUR SLOT</span><span>LIVE AVAILABILITY</span></div><h2>Lock in your<br><em>game time.</em></h2><p>Choose a date and an open session. We’ll take care of the booking request from there.</p><div class="booking-trust"><span>✓</span> Slots are held only after the server confirms your booking.</div><div class="booking-route-card"><div class="route-card-icon">⇢</div><div><b>Protected by intelligent routing</b><p>Your reservation is routed through the load balancer. If a server is busy or unavailable, the request is sent to a healthy node.</p><a href="/dashboard.html">See the live dashboard ↗</a></div></div></div>
+      <div class="booking-form-card"><div class="booking-form-head"><div><span class="form-eyebrow">SPORTX RESERVATION</span><h3>Choose your session</h3></div><span class="secure-label"><i></i> SECURE CHECKOUT</span></div>
+        <label for="venue-select">SPORTS VENUE</label><select id="venue-select"><option value="">Select a venue</option><option value="arun-jaitley">Arun Jaitley Stadium · New Delhi</option><option value="city-arena">City Football Arena · Mumbai</option><option value="riverside-complex">Riverside Sports Complex · Bengaluru</option></select>
+        <label for="booking-date">DATE</label><div class="date-input-wrap"><span>▦</span><input id="booking-date" type="date"></div>
+        <div class="slots-label"><label>AVAILABLE START TIMES</label><span id="slot-count">Choose a venue and date</span></div><div class="time-slots" id="time-slots"><div class="slot-placeholder">Pick a venue and date to see live availability.</div></div>
+        <label for="customer-name">YOUR NAME</label><input id="customer-name" class="name-input" type="text" autocomplete="name" maxlength="60" placeholder="How should we address you?">
+        <button id="confirm-booking" class="confirm-booking" disabled><span>Confirm booking</span><b>→</b></button><p class="form-footnote">No payment required for this project demo.</p><div class="booking-message" id="booking-message" aria-live="polite"></div>
+      </div>
+    </div></section>
 
-      <article class="panel controls-panel" id="traffic">
-        <div class="panel-heading"><div><div class="panel-title">Traffic lab</div><div class="panel-desc">Configure and generate load</div></div><span class="lab-icon">⌁</span></div>
-        <label class="field-label" for="algorithm-select">ROUTING ALGORITHM</label><div class="select-wrap"><select id="algorithm-select"><option value="ROUND_ROBIN">Round robin</option><option value="LEAST_CONNECTIONS">Least connections</option><option value="WEIGHTED_ROUND_ROBIN">Weighted round robin</option></select><span>⌄</span></div>
-        <p class="algorithm-hint" id="algorithm-hint">Requests rotate evenly across healthy servers.</p>
-        <div class="field-divider"></div><label class="field-label" for="request-count">REQUEST VOLUME</label><div class="request-control"><button id="decrease-count" aria-label="Decrease request count">−</button><input id="request-count" type="number" min="1" max="5000" value="100"><button id="increase-count" aria-label="Increase request count">+</button><span>requests</span></div>
-        <button id="generate-button" class="generate-button"><span class="generate-icon">▶</span><span class="generate-text">Generate traffic</span><span class="generate-arrow">↗</span></button><div id="traffic-result" class="traffic-result" aria-live="polite"></div>
-      </article>
+    <section class="how-section" id="how-it-works"><div class="section-topline"><span>03 / BEHIND YOUR BOOKING</span><span>BUILT FOR BUSY GAME DAYS</span></div><div class="how-heading"><h2>One click. Three servers.<br><em>Reliable routing.</em></h2><p>When lots of players show up at once, our load balancer keeps the booking line moving.</p></div>
+      <div class="flow-steps"><div class="flow-step"><span class="flow-index">01</span><div class="flow-icon">♙</div><h3>You pick a slot</h3><p>Players select a venue, date, and open time.</p></div><span class="flow-connector">······→</span><div class="flow-step"><span class="flow-index">02</span><div class="flow-icon flow-balancer">⇄</div><h3>Balancer checks health</h3><p>Each request goes to the next healthy server.</p></div><span class="flow-connector">······→</span><div class="flow-step"><span class="flow-index">03</span><div class="flow-icon">✓</div><h3>Booking is confirmed</h3><p>The slot is reserved once; the page shows which server handled it.</p></div></div>
+      <div class="demo-callout"><div><span class="demo-callout-kicker">WANT TO SEE THE TRAFFIC MOVE?</span><h3>Watch the load balancer work in real time.</h3><p>See request counts, server health, response times, and traffic distribution as people book.</p></div><a href="/dashboard.html">Open network dashboard <span>↗</span></a></div>
     </section>
-
-    <section class="panel activity-panel">
-      <div class="panel-heading"><div><div class="panel-title">Recent requests</div><div class="panel-desc">Latest requests routed through the load balancer</div></div><span class="live-tag"><i></i>UPDATING</span></div>
-      <div class="table-scroll"><table class="activity-table"><thead><tr><th>STATUS</th><th>BACKEND</th><th>ROUTE</th><th>LATENCY</th><th>TIME</th></tr></thead><tbody id="request-rows"><tr><td colspan="5" class="loading-row">No requests yet. Generate traffic to see activity.</td></tr></tbody></table></div>
-    </section>
-    <footer class="page-footer"><span>Pulse <b>·</b> Intelligent Network Traffic Load Balancer</span><span>Built for Computer Networks PBL <span class="footer-heart">✳</span></span></footer>
   </main>
-  <div class="toast" id="toast" role="status"></div>
-  <script src="dashboard.js"></script>
+  <footer class="sportx-footer"><a class="sportx-brand" href="/"><span>🏟️</span> SportX</a><p>Good games start with good infrastructure.</p><div><a href="#venues">Venues</a><a href="/dashboard.html">Network dashboard</a></div><small>COMPUTER NETWORKS PBL · INTELLIGENT TRAFFIC LOAD BALANCER</small></footer>
+  <div class="booking-toast" id="booking-toast" role="status"></div>
+  <script src="booking.js"></script>
 </body>
 </html>
