@@ -1,6 +1,6 @@
 # Intelligent Network Traffic Load Balancer
 
-Computer Networks PBL project: a sports venue booking site backed by a health-aware network load balancer and three independently configurable backend instances.
+Computer Networks PBL project: a sports venue booking site backed by a health-aware network load balancer and an autoscaling pool of backend instances.
 
 ## Current milestone
 
@@ -9,13 +9,20 @@ Computer Networks PBL project: a sports venue booking site backed by a health-aw
 - Live network dashboard at `http://localhost:8080/dashboard.html` with server health, traffic distribution, latency, recent requests, and a rolling activity chart.
 - Load balancer APIs: `GET /api/proxy/**`, `GET /api/servers`, `GET /api/metrics`, `GET /api/metrics/requests`, `GET /api/config`, `GET /api/bookings/availability`, and `POST /api/bookings`.
 - Change strategy with `PUT /api/config/algorithm` and generate real concurrent requests with `POST /api/traffic/generate`.
+- The traffic generator automatically scales the local backend pool when in-flight demand exceeds 2,000 requests per healthy server (configurable). New backend JVMs join health checks and routing; idle autoscaled JVMs are removed after two minutes. The dashboard marks these instances `AUTO`.
 - Health checks run every 3 seconds by default. Unhealthy nodes are skipped; if every node is unavailable, the proxy returns HTTP 503.
 - Existing `/book` and `/api/seats` endpoints remain available. Demo time slot reservations are coordinated in the load balancer process so simultaneous attempts for the same venue/date/time cannot both succeed.
 - Time slot reservations and metrics are in memory for this demonstration. Restarting the load balancer clears them; PostgreSQL persistence is a planned milestone.
 
 ## Run locally
 
-Requirements: Java 17+ and Maven (or use each module's `./mvnw`). Start each backend in a separate terminal from `backend-server/`:
+Requirements: Java 21+ and Maven (or use each module's `./mvnw`). Build the backend JAR first so the local autoscaler can launch replicas:
+
+```bash
+cd backend-server && ./mvnw -DskipTests package
+```
+
+Start the initial backend pool in separate terminals from `backend-server/`:
 
 ```bash
 PORT=8081 SERVER_NAME=Server-1 ./mvnw spring-boot:run
@@ -38,6 +45,8 @@ curl http://localhost:8080/api/servers
 ```
 
 Stop one backend to see the balancer skip it, then restart it to see it rejoin after a successful health check. Backend URLs can be overridden with `BALANCER_BACKEND_1`, `BALANCER_BACKEND_2`, and `BALANCER_BACKEND_3` via Spring properties `balancer.backend-1`, `balancer.backend-2`, and `balancer.backend-3` (for example using `--balancer.backend-1=http://host:8081`).
+
+Autoscaling can be configured with `balancer.autoscale.enabled`, `balancer.autoscale.requests-per-server` (default `2000`), `balancer.autoscale.max-servers` (default `10`), `balancer.autoscale.scale-in-idle-ms` (default `120000`), and `balancer.autoscale.backend-jar` if the backend JAR is outside the default module path. This local PBL demo starts backend JVM processes; production deployments should use an orchestrator such as Kubernetes to add service replicas.
 
 ## Next roadmap milestones
 

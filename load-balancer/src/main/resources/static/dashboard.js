@@ -28,6 +28,7 @@ function showToast(message) {
 function setCluster(servers) {
   const healthy = servers.filter((server) => server.status === 'HEALTHY').length;
   $('healthy-count').textContent = healthy;
+  $('healthy-count').nextElementSibling.textContent = `/ ${servers.length}`;
   $('server-count').textContent = servers.length;
   $('cluster-label').textContent = healthy === servers.length ? 'ALL SYSTEMS UP' : healthy === 0 ? 'OFFLINE' : 'DEGRADED';
   $('cluster-copy').textContent = healthy === servers.length
@@ -50,7 +51,7 @@ function renderServers(servers) {
     const healthy = server.status === 'HEALTHY';
     const port = new URL(server.url).port || (new URL(server.url).protocol === 'https:' ? '443' : '80');
     const row = document.createElement('tr');
-    row.innerHTML = `<td><div class="server-name"><span class="server-glyph">⌘</span>${escapeHtml(server.name)}</div></td>
+    row.innerHTML = `<td><div class="server-name"><span class="server-glyph">⌘</span>${escapeHtml(server.name)}${server.autoScaled ? '<span class="auto-scale-tag">AUTO</span>' : ''}</div></td>
       <td><span class="status-pill ${healthy ? 'up' : 'down'}"><i></i>${healthy ? 'HEALTHY' : 'UNHEALTHY'}</span></td>
       <td class="table-number">${number(server.requests)}</td><td class="table-number">${number(server.activeConnections)}</td>
       <td class="endpoint">${escapeHtml(new URL(server.url).hostname)}:${escapeHtml(port)}</td>`;
@@ -200,7 +201,9 @@ async function generateTraffic() {
   try {
     const data = await api('/api/traffic/generate', { method: 'POST', body: JSON.stringify({ requests, concurrency }) });
     result.className = `traffic-result ${data.failed ? 'error' : 'success'}`;
-    result.textContent = `${number(data.succeeded)} succeeded${data.failed ? ` · ${number(data.failed)} failed` : ''} · ${number(data.concurrency)} in flight · ${number(data.requestsPerSecond)} req/s · ${number(data.elapsedMs)} ms`;
+    const scaling = data.autoScaling;
+    const scaleLabel = scaling?.activeServers ? ` · ${number(scaling.activeServers)} servers online` : '';
+    result.textContent = `${number(data.succeeded)} succeeded${data.failed ? ` · ${number(data.failed)} failed` : ''} · ${number(data.concurrency)} in flight${scaleLabel} · ${number(data.requestsPerSecond)} req/s · ${number(data.elapsedMs)} ms`;
     showToast(`Generated ${number(data.succeeded)} routed requests`);
     previousTotal = null;
     await refreshDashboard();

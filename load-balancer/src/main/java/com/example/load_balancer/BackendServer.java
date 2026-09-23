@@ -5,12 +5,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class BackendServer {
     private final String name;
     private final String url;
+    private final boolean autoScaled;
     private final AtomicInteger active = new AtomicInteger();
     private volatile boolean healthy;
 
-    public BackendServer(String name, String url) { this.name = name; this.url = url; }
+    public BackendServer(String name, String url) { this(name, url, false); }
+    public BackendServer(String name, String url, boolean autoScaled) {
+        this.name = name; this.url = url; this.autoScaled = autoScaled;
+    }
     public String getName() { return name; }
     public String getUrl() { return url; }
+    public boolean isAutoScaled() { return autoScaled; }
     public int getActiveConnections() { return active.get(); }
     public boolean isHealthy() { return healthy; }
     public void setHealthy(boolean healthy) { this.healthy = healthy; }

@@ -17,9 +17,10 @@ public class LoadBalancerController {
     private final RoutingService routing;
     private final MetricsService metrics;
     private final BookingService bookings;
+    private final AutoScaler autoScaler;
 
-    public LoadBalancerController(RoutingService routing, MetricsService metrics, BookingService bookings) {
-        this.routing = routing; this.metrics = metrics; this.bookings = bookings;
+    public LoadBalancerController(RoutingService routing, MetricsService metrics, BookingService bookings, AutoScaler autoScaler) {
+        this.routing = routing; this.metrics = metrics; this.bookings = bookings; this.autoScaler = autoScaler;
     }
 
     private final List<String> servers = List.of(
@@ -134,6 +135,7 @@ public class LoadBalancerController {
         return routing.servers().stream().map(server -> Map.<String, Object>of(
                 "name", server.getName(), "url", server.getUrl(),
                 "status", server.isHealthy() ? "HEALTHY" : "UNHEALTHY",
+                "autoScaled", server.isAutoScaled(),
                 "activeConnections", server.getActiveConnections(),
                 "requests", metrics.requestsFor(server.getName()))).toList();
     }
@@ -166,6 +168,7 @@ public class LoadBalancerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request count must be between 1 and 10000");
         if (concurrency < 1 || concurrency > 10000 || concurrency > requests)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Concurrency must be between 1 and the request count (maximum 10000)");
+        Map<String, Object> scaling = autoScaler.ensureCapacity(concurrency);
         AtomicInteger succeeded = new AtomicInteger();
         long startedAt = System.nanoTime();
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -206,7 +209,7 @@ public class LoadBalancerController {
         return Map.of("requested", requests, "succeeded", succeeded.get(), "failed", requests - succeeded.get(),
                 "concurrency", concurrency, "elapsedMs", elapsedMs,
                 "requestsPerSecond", Math.round(requestsPerSecond * 10.0) / 10.0,
-                "statistics", metrics.summary());
+                "autoScaling", scaling, "statistics", metrics.summary());
     }
 
     @GetMapping("/api/bookings/availability")

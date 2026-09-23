@@ -121,7 +121,7 @@ async function refreshNetworkStatus() {
       requestJson('/api/servers'), requestJson('/api/metrics'), requestJson('/api/config'),
     ]);
     const up = servers.filter((server) => server.status === 'HEALTHY').length;
-    byId('hero-network-state').textContent = up === 3 ? 'ALL SERVERS ONLINE' : `${up} OF ${servers.length} ONLINE`;
+    byId('hero-network-state').textContent = up === servers.length ? 'ALL SERVERS ONLINE' : `${up} OF ${servers.length} ONLINE`;
     servers.slice(0, 3).forEach((server, index) => {
       const node = byId(`hero-health-${index + 1}`);
       if (node) { node.classList.toggle('server-down', server.status !== 'HEALTHY'); node.title = server.status; }
