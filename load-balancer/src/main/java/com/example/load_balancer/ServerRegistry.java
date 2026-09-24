@@ -13,14 +13,14 @@ import org.springframework.stereotype.Component;
 public class ServerRegistry {
     private final CopyOnWriteArrayList<BackendServer> servers;
     private final ArrayDeque<Map<String, String>> lifecycleEvents = new ArrayDeque<>();
-    public ServerRegistry(@Value("${balancer.backend-1:http://127.0.0.1:8081}") String first,
-                          @Value("${balancer.backend-2:http://127.0.0.1:8082}") String second,
-                          @Value("${balancer.backend-3:http://127.0.0.1:8083}") String third,
+    public ServerRegistry(@Value("${balancer.backend-1:http://localhost:8081}") String first,
+                          @Value("${balancer.backend-2:http://localhost:8082}") String second,
+                          @Value("${balancer.backend-3:http://localhost:8083}") String third,
                           @Value("${balancer.base-servers:3}") int baseServers) {
         List<BackendServer> initial = new ArrayList<>();
         List<String> configured = List.of(first, second, third);
         for (int i = 0; i < Math.max(1, baseServers); i++) {
-            String url = i < configured.size() ? configured.get(i) : "http://127.0.0.1:" + (8081 + i);
+            String url = i < configured.size() ? configured.get(i) : "http://localhost:" + (8081 + i);
             initial.add(new BackendServer("Server-" + (i + 1), url));
         }
         servers = new CopyOnWriteArrayList<>(initial);

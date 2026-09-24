@@ -26,9 +26,9 @@ public class LoadBalancerController {
     }
 
     private final List<String> servers = List.of(
-            "http://127.0.0.1:8081",
-            "http://127.0.0.1:8082",
-            "http://127.0.0.1:8083"
+            "http://localhost:8081",
+            "http://localhost:8082",
+            "http://localhost:8083"
     );
 
     private final int[] requestCount = new int[3];
@@ -262,7 +262,7 @@ public class LoadBalancerController {
     public Object seats() {
 
         return client.get()
-                .uri("http://127.0.0.1:8081/api/seats")
+                .uri("http://localhost:8081/api/seats")
                 .retrieve()
                 .body(Object.class);
     }
