@@ -31,7 +31,7 @@ while [ "$index" -le "$BASE_SERVERS" ]; do
   index=$((index + 1))
 done
 
-"$JAVA" -Xms24m -Xmx96m -jar /app/load-balancer/target/load-balancer-0.0.1-SNAPSHOT.jar \
+"$JAVA" -Xms32m -Xmx128m -jar /app/load-balancer/target/load-balancer-0.0.1-SNAPSHOT.jar \
   --server.port="${PORT:-8080}" --server.address=0.0.0.0 &
 APP_PID=$!
 wait "$APP_PID"
