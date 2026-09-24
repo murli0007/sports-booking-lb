@@ -236,14 +236,14 @@ async function generateTraffic() {
   const requests = Math.min(10000, Math.max(1, Number.parseInt(input.value, 10) || 1));
   input.value = requests;
   const concurrencyInput = $('concurrency-count');
-  const concurrency = Math.min(requests, 10000, Math.max(1, Number.parseInt(concurrencyInput.value, 10) || 1));
+  const concurrency = Math.min(requests, 64, Math.max(1, Number.parseInt(concurrencyInput.value, 10) || 1));
   concurrencyInput.value = concurrency;
   const button = $('generate-button');
   const result = $('traffic-result');
   button.disabled = true;
-  button.querySelector('.generate-text').textContent = `Launching ${number(concurrency)} together…`;
+  button.querySelector('.generate-text').textContent = `Launching in waves of ${number(concurrency)}…`;
   result.className = 'traffic-result';
-  result.textContent = `Preparing ${number(requests)} requests with ${number(concurrency)} in flight at once.`;
+  result.textContent = `Preparing ${number(requests)} requests in waves of ${number(concurrency)} in flight.`;
   try {
     const data = await api('/api/traffic/generate', { method: 'POST', body: JSON.stringify({ requests, concurrency }) });
     result.className = `traffic-result ${data.failed ? 'error' : 'success'}`;
@@ -275,7 +275,7 @@ $('reset-demo-button').addEventListener('click', resetDemoData);
 $('decrease-count').addEventListener('click', () => { $('request-count').value = Math.max(1, Number($('request-count').value || 1) - 10); });
 $('increase-count').addEventListener('click', () => { $('request-count').value = Math.min(10000, Number($('request-count').value || 0) + 10); });
 $('decrease-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.max(1, Number($('concurrency-count').value || 1) - 10); });
-$('increase-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.min(10000, Number($('concurrency-count').value || 0) + 10); });
+$('increase-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.min(64, Number($('concurrency-count').value || 0) + 10); });
 document.querySelectorAll('.side-nav a[href^="#"]').forEach((link) => link.addEventListener('click', () => {
   document.querySelectorAll('.side-nav .nav-item').forEach((item) => item.classList.remove('active'));
   link.classList.add('active');

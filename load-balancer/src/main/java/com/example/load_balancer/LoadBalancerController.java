@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -19,10 +20,13 @@ public class LoadBalancerController {
     private final MetricsService metrics;
     private final BookingService bookings;
     private final AutoScaler autoScaler;
+    private final int maxBurstConcurrency;
 
     public LoadBalancerController(RoutingService routing, MetricsService metrics, BookingService bookings,
-                                  AutoScaler autoScaler, @Qualifier("backendRestClient") RestClient client) {
-        this.routing = routing; this.metrics = metrics; this.bookings = bookings; this.autoScaler = autoScaler; this.client = client;
+                                  AutoScaler autoScaler, @Qualifier("backendRestClient") RestClient client,
+                                  @Value("${balancer.traffic.max-concurrency:64}") int maxBurstConcurrency) {
+        this.routing = routing; this.metrics = metrics; this.bookings = bookings; this.autoScaler = autoScaler;
+        this.client = client; this.maxBurstConcurrency = Math.max(1, maxBurstConcurrency);
     }
 
     private final List<String> servers = List.of(
@@ -192,8 +196,9 @@ public class LoadBalancerController {
         int concurrency = body == null ? requests : body.getOrDefault("concurrency", requests);
         if (requests < 1 || requests > 10000)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request count must be between 1 and 10000");
-        if (concurrency < 1 || concurrency > 10000 || concurrency > requests)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Concurrency must be between 1 and the request count (maximum 10000)");
+        if (concurrency < 1 || concurrency > maxBurstConcurrency || concurrency > requests)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "In-flight concurrency must be between 1 and the request count (maximum " + maxBurstConcurrency + "). Total requests can still be up to 10000.");
         Map<String, Object> scaling = autoScaler.ensureCapacity(concurrency);
         AtomicInteger succeeded = new AtomicInteger();
         long startedAt = System.nanoTime();
