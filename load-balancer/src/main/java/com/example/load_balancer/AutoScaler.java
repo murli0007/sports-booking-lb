@@ -22,7 +22,6 @@ public class AutoScaler {
     private final int requestsPerServer;
     private final int maxServers;
     private final long scaleInIdleMs;
-    private final String backendHeap;
     private final Path backendJar;
     private final Map<BackendServer, Process> managed = new ConcurrentHashMap<>();
     private volatile long lastDemandAt;
@@ -32,7 +31,6 @@ public class AutoScaler {
                       @Value("${balancer.autoscale.requests-per-server:2000}") int requestsPerServer,
                       @Value("${balancer.autoscale.max-servers:10}") int maxServers,
                       @Value("${balancer.autoscale.scale-in-idle-ms:30000}") long scaleInIdleMs,
-                      @Value("${balancer.autoscale.backend-heap:160m}") String backendHeap,
                       @Value("${balancer.autoscale.backend-jar:}") String configuredJar) {
         this.registry = registry;
         this.healthMonitor = healthMonitor;
@@ -40,7 +38,6 @@ public class AutoScaler {
         this.requestsPerServer = Math.max(1, requestsPerServer);
         this.maxServers = Math.max(3, maxServers);
         this.scaleInIdleMs = Math.max(10000, scaleInIdleMs);
-        this.backendHeap = backendHeap;
         this.backendJar = resolveJar(configuredJar);
     }
 
@@ -117,8 +114,8 @@ public class AutoScaler {
         int port = port(server);
         try {
             String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-            Process process = new ProcessBuilder(java, "-Xms16m", "-Xmx" + backendHeap, "-jar", backendJar.toString(),
-                    "--server.port=" + port, "--server.address=127.0.0.1", "--server.name=" + server.getName())
+            Process process = new ProcessBuilder(java, "-Xms32m", "-Xmx160m", "-jar", backendJar.toString(),
+                    "--server.port=" + port, "--server.name=" + server.getName())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();
