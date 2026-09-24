@@ -47,7 +47,7 @@ curl http://localhost:8080/api/servers
 
 Stop one backend to see the balancer skip it, then restart it to see it rejoin after a successful health check. Backend URLs can be overridden with `BALANCER_BACKEND_1`, `BALANCER_BACKEND_2`, and `BALANCER_BACKEND_3` via Spring properties `balancer.backend-1`, `balancer.backend-2`, and `balancer.backend-3` (for example using `--balancer.backend-1=http://host:8081`).
 
-Autoscaling can be configured with `balancer.autoscale.enabled`, `balancer.autoscale.requests-per-server` (default `2000`), `balancer.autoscale.max-servers` (default `10`), `balancer.autoscale.scale-in-idle-ms` (default `120000`), and `balancer.autoscale.backend-jar` if the backend JAR is outside the default module path. This local PBL demo starts backend JVM processes; production deployments should use an orchestrator such as Kubernetes to add service replicas.
+Autoscaling can be configured with `balancer.autoscale.enabled`, `balancer.autoscale.requests-per-server` (default `2000`), `balancer.autoscale.max-servers` (default `10`), `balancer.autoscale.scale-in-idle-ms` (default `30000`), and `balancer.autoscale.backend-jar` if the backend JAR is outside the default module path. The local scaler reuses previously scaled-down node names and ports before creating new ones. After 30 seconds without generated traffic, it returns the pool to the three base backends; retired rows stay visible as lifecycle history. This local PBL demo starts backend JVM processes; production deployments should use an orchestrator such as Kubernetes to add service replicas.
 
 ## Next roadmap milestones
 

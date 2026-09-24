@@ -29,6 +29,12 @@ public class ServerRegistry {
             addEvent(server.getName() + " scaled down after idle", "SCALE_IN");
         }
     }
+    public synchronized void reactivate(BackendServer server) {
+        if (servers.contains(server) && server.isRetired()) {
+            server.reactivate();
+            addEvent(server.getName() + " returned to the backend pool", "SCALE_OUT");
+        }
+    }
     public synchronized List<Map<String, String>> events() { return new ArrayList<>(lifecycleEvents); }
     private void addEvent(String message, String type) {
         lifecycleEvents.addFirst(Map.of("message", message, "type", type, "time", Instant.now().toString()));

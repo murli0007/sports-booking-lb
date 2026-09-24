@@ -22,6 +22,7 @@ public class BackendServer {
     public boolean isHealthy() { return healthy; }
     public void setHealthy(boolean healthy) { this.healthy = healthy; }
     public void retire() { this.retired = true; this.healthy = false; }
+    public void reactivate() { this.retired = false; this.healthy = false; }
     public void begin() { active.incrementAndGet(); }
     public void end() { active.updateAndGet(value -> Math.max(0, value - 1)); }
 }

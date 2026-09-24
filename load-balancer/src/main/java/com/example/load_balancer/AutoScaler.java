@@ -24,15 +24,13 @@ public class AutoScaler {
     private final long scaleInIdleMs;
     private final Path backendJar;
     private final Map<BackendServer, Process> managed = new ConcurrentHashMap<>();
-    private volatile long lastScaleUpAt;
-    private int nextPort = 8084;
-    private int nextServerNumber = 4;
+    private volatile long lastDemandAt;
 
     public AutoScaler(ServerRegistry registry, HealthMonitor healthMonitor,
                       @Value("${balancer.autoscale.enabled:true}") boolean enabled,
                       @Value("${balancer.autoscale.requests-per-server:2000}") int requestsPerServer,
                       @Value("${balancer.autoscale.max-servers:10}") int maxServers,
-                      @Value("${balancer.autoscale.scale-in-idle-ms:120000}") long scaleInIdleMs,
+                      @Value("${balancer.autoscale.scale-in-idle-ms:30000}") long scaleInIdleMs,
                       @Value("${balancer.autoscale.backend-jar:}") String configuredJar) {
         this.registry = registry;
         this.healthMonitor = healthMonitor;
@@ -44,26 +42,47 @@ public class AutoScaler {
     }
 
     public synchronized Map<String, Object> ensureCapacity(int concurrency) {
+        lastDemandAt = System.currentTimeMillis();
         List<BackendServer> healthy = new ArrayList<>();
         for (BackendServer server : registry.active()) {
             if (server.isHealthy() || healthMonitor.checkNow(server)) healthy.add(server);
         }
         int desired = Math.min(maxServers, Math.max(3, (int) Math.ceil(concurrency / (double) requestsPerServer)));
+        if (enabled) retireExcess(desired);
+        java.util.Set<BackendServer> initiallyHealthy = java.util.Set.copyOf(healthy);
+        healthy = new ArrayList<>();
+        for (BackendServer server : registry.active()) {
+            if (server.isHealthy() || healthMonitor.checkNow(server)) healthy.add(server);
+        }
         int healthyOrStarting = healthy.size() + (int) managed.entrySet().stream()
-                .filter(entry -> entry.getValue().isAlive() && !healthy.contains(entry.getKey())).count();
+                .filter(entry -> !entry.getKey().isRetired() && entry.getValue().isAlive() && !initiallyHealthy.contains(entry.getKey())).count();
         int needed = Math.max(0, desired - healthyOrStarting);
         List<BackendServer> starting = new ArrayList<>();
         int startedCount = 0;
+        int reusedCount = 0;
         if (enabled && needed > 0) {
             if (backendJar == null || !Files.isRegularFile(backendJar)) {
                 return Map.of("enabled", true, "scaled", false, "desiredServers", desired,
                         "activeServers", healthy.size(), "message", "Backend JAR not found; build backend-server first");
             }
-            for (int i = 0; i < needed; i++) {
+            List<BackendServer> reusable = registry.all().stream()
+                    .filter(server -> server.isAutoScaled() && server.isRetired())
+                    .sorted(java.util.Comparator.comparingInt(server -> port(server)))
+                    .toList();
+            for (BackendServer server : reusable) {
+                if (needed == 0) break;
+                if (startBackendProcess(server)) {
+                    registry.reactivate(server);
+                    starting.add(server);
+                    startedCount++;
+                    reusedCount++;
+                    needed--;
+                }
+            }
+            for (int i = 0; i < needed && registry.all().size() < maxServers; i++) {
                 BackendServer server = startBackend();
                 if (server != null) { starting.add(server); startedCount++; }
             }
-            lastScaleUpAt = System.currentTimeMillis();
         }
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (!starting.isEmpty() && System.nanoTime() < deadline) {
@@ -79,39 +98,66 @@ public class AutoScaler {
                 : "Some new backend instances did not become healthy";
         return Map.of("enabled", enabled, "scaled", startedCount > 0,
                 "desiredServers", desired, "activeServers", currentHealthy,
-                "addedServers", startedCount, "message", message);
+                "addedServers", startedCount - reusedCount, "reusedServers", reusedCount, "message", message);
     }
 
     private BackendServer startBackend() {
-        int port = nextPort++;
-        String name = "Server-" + nextServerNumber++;
-        BackendServer server = new BackendServer(name, "http://localhost:" + port, true);
+        int port = registry.all().stream().mapToInt(this::port).max().orElse(8083) + 1;
+        int number = registry.all().stream().mapToInt(server -> serverNumber(server.getName())).max().orElse(3) + 1;
+        BackendServer server = new BackendServer("Server-" + number, "http://localhost:" + port, true);
+        if (!startBackendProcess(server)) return null;
+        registry.add(server);
+        return server;
+    }
+
+    private boolean startBackendProcess(BackendServer server) {
+        int port = port(server);
         try {
             String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
             Process process = new ProcessBuilder(java, "-Xms32m", "-Xmx160m", "-jar", backendJar.toString(),
-                    "--server.port=" + port, "--server.name=" + name)
+                    "--server.port=" + port, "--server.name=" + server.getName())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();
-            registry.add(server);
             managed.put(server, process);
-            return server;
+            return true;
         } catch (Exception e) {
-            return null;
+            return false;
         }
     }
 
-    @Scheduled(fixedDelayString = "${balancer.autoscale.check-ms:30000}")
+    @Scheduled(fixedDelayString = "${balancer.autoscale.check-ms:5000}")
     public synchronized void scaleInWhenIdle() {
-        if (managed.isEmpty() || System.currentTimeMillis() - lastScaleUpAt < scaleInIdleMs) return;
-        for (Map.Entry<BackendServer, Process> entry : new ArrayList<>(managed.entrySet())) {
-            BackendServer server = entry.getKey();
-            Process process = entry.getValue();
-            if (server.getActiveConnections() != 0) continue;
-            registry.retire(server);
-            managed.remove(server);
-            stop(process);
-        }
+        if (managed.isEmpty() || lastDemandAt == 0 || System.currentTimeMillis() - lastDemandAt < scaleInIdleMs) return;
+        if (registry.active().stream().anyMatch(server -> server.getActiveConnections() != 0)) return;
+        retireExcess(3);
+    }
+
+    public synchronized void recordDemand() {
+        lastDemandAt = System.currentTimeMillis();
+    }
+
+    private void retireExcess(int desiredActive) {
+        List<BackendServer> active = registry.active();
+        int target = Math.max(3, desiredActive);
+        if (active.size() <= target) return;
+        active.stream().filter(BackendServer::isAutoScaled).filter(server -> server.getActiveConnections() == 0)
+                .sorted(java.util.Comparator.comparingInt(this::port).reversed())
+                .limit(Math.max(0, active.size() - target)).forEach(server -> {
+                    registry.retire(server);
+                    Process process = managed.get(server);
+                    if (process != null && process.isAlive()) stop(process);
+                });
+    }
+
+    private int port(BackendServer server) {
+        try { return java.net.URI.create(server.getUrl()).getPort(); }
+        catch (RuntimeException e) { return -1; }
+    }
+
+    private static int serverNumber(String name) {
+        try { return Integer.parseInt(name.substring(name.lastIndexOf('-') + 1)); }
+        catch (RuntimeException e) { return 0; }
     }
 
     @PreDestroy

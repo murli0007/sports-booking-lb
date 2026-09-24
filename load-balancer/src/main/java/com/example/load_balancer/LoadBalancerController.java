@@ -223,6 +223,7 @@ public class LoadBalancerController {
                 }
                 start.countDown();
                 for (Future<?> future : futures) future.get();
+                autoScaler.recordDemand();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
