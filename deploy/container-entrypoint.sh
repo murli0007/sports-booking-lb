@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+BACKEND_JAR=/app/backend-server/target/backend-server-0.0.1-SNAPSHOT.jar
+BACKEND_HEAP=${BALANCER_BACKEND_HEAP:-96m}
+JAVA=${JAVA_HOME:+$JAVA_HOME/bin/}java
+PIDS=""
+APP_PID=""
+
+start_backend() {
+  port="$1"
+  name="$2"
+  java -Xms16m -Xmx"$BACKEND_HEAP" -jar "$BACKEND_JAR" \
+    --server.port="$port" --server.address=127.0.0.1 --server.name="$name" &
+  PIDS="$PIDS $!"
+}
+
+stop_children() {
+  if [ -n "$APP_PID" ]; then kill "$APP_PID" 2>/dev/null || true; fi
+  for pid in $PIDS; do kill "$pid" 2>/dev/null || true; done
+  if [ -n "$APP_PID" ]; then wait "$APP_PID" 2>/dev/null || true; fi
+  for pid in $PIDS; do wait "$pid" 2>/dev/null || true; done
+}
+trap stop_children EXIT INT TERM
+
+start_backend 8081 Server-1
+start_backend 8082 Server-2
+start_backend 8083 Server-3
+
+"$JAVA" -Xms32m -Xmx192m -jar /app/load-balancer/target/load-balancer-0.0.1-SNAPSHOT.jar \
+  --server.port="${PORT:-8080}" --server.address=0.0.0.0 &
+APP_PID=$!
+wait "$APP_PID"
