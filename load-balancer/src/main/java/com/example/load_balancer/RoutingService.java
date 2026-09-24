@@ -10,19 +10,21 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 @Service
 public class RoutingService {
     private final ServerRegistry registry;
     private final HealthMonitor monitor;
     private final MetricsService metrics;
-    private final RestClient client = RestClient.builder().build();
+    private final RestClient client;
     private final AtomicLong sequence = new AtomicLong();
     private final Object selectionLock = new Object();
     private volatile String algorithm = "ROUND_ROBIN";
 
-    public RoutingService(ServerRegistry registry, HealthMonitor monitor, MetricsService metrics) {
-        this.registry = registry; this.monitor = monitor; this.metrics = metrics;
+    public RoutingService(ServerRegistry registry, HealthMonitor monitor, MetricsService metrics,
+                          @Qualifier("backendRestClient") RestClient client) {
+        this.registry = registry; this.monitor = monitor; this.metrics = metrics; this.client = client;
     }
 
     public Object get(String path) {

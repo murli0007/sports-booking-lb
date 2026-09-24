@@ -2,6 +2,7 @@ package com.example.load_balancer;
 
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.util.*;
 import java.util.concurrent.*;
@@ -13,14 +14,15 @@ import org.springframework.web.server.ResponseStatusException;
 @CrossOrigin(origins = "*")
 public class LoadBalancerController {
 
-    private final RestClient client = RestClient.create();
+    private final RestClient client;
     private final RoutingService routing;
     private final MetricsService metrics;
     private final BookingService bookings;
     private final AutoScaler autoScaler;
 
-    public LoadBalancerController(RoutingService routing, MetricsService metrics, BookingService bookings, AutoScaler autoScaler) {
-        this.routing = routing; this.metrics = metrics; this.bookings = bookings; this.autoScaler = autoScaler;
+    public LoadBalancerController(RoutingService routing, MetricsService metrics, BookingService bookings,
+                                  AutoScaler autoScaler, @Qualifier("backendRestClient") RestClient client) {
+        this.routing = routing; this.metrics = metrics; this.bookings = bookings; this.autoScaler = autoScaler; this.client = client;
     }
 
     private final List<String> servers = List.of(

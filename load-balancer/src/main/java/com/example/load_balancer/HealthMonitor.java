@@ -3,12 +3,15 @@ package com.example.load_balancer;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 @Component
 public class HealthMonitor {
     private final ServerRegistry registry;
-    private final RestClient client = RestClient.builder().build();
-    public HealthMonitor(ServerRegistry registry) { this.registry = registry; }
+    private final RestClient client;
+    public HealthMonitor(ServerRegistry registry, @Qualifier("backendRestClient") RestClient client) {
+        this.registry = registry; this.client = client;
+    }
 
     @Scheduled(fixedDelayString = "${balancer.health-check-ms:3000}")
     public void checkServers() {
