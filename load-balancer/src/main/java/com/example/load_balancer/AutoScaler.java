@@ -110,7 +110,7 @@ public class AutoScaler {
     private BackendServer startBackend() {
         int port = registry.all().stream().mapToInt(this::port).max().orElse(8083) + 1;
         int number = registry.all().stream().mapToInt(server -> serverNumber(server.getName())).max().orElse(3) + 1;
-        BackendServer server = new BackendServer("Server-" + number, "http://localhost:" + port, true);
+        BackendServer server = new BackendServer("Server-" + number, "http://127.0.0.1:" + port, true);
         if (!startBackendProcess(server)) return null;
         registry.add(server);
         return server;
