@@ -58,4 +58,11 @@ public class MetricsService {
                 "requestsPerSecond", rps);
     }
     public List<Map<String, Object>> recent() { synchronized (recent) { return new ArrayList<>(recent); } }
+
+    public void reset() {
+        total.set(0); successful.set(0); failed.set(0); totalLatencyMs.set(0);
+        serverRequests.clear();
+        synchronized (recent) { recent.clear(); }
+        synchronized (recentTimes) { recentTimes.clear(); }
+    }
 }

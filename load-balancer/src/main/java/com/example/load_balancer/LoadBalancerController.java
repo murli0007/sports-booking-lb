@@ -136,7 +136,7 @@ public class LoadBalancerController {
     public List<Map<String, Object>> serverStatus() {
         return routing.servers().stream().map(server -> Map.<String, Object>of(
                 "name", server.getName(), "url", server.getUrl(),
-                "status", server.isHealthy() ? "HEALTHY" : "UNHEALTHY",
+                "status", server.isRetired() ? "SCALED_DOWN" : server.isHealthy() ? "HEALTHY" : "UNHEALTHY",
                 "autoScaled", server.isAutoScaled(),
                 "activeConnections", server.getActiveConnections(),
                 "requests", metrics.requestsFor(server.getName()))).toList();
@@ -151,15 +151,39 @@ public class LoadBalancerController {
     @GetMapping("/api/metrics/servers")
     public List<Map<String, Object>> serverMetrics() { return serverStatus(); }
 
+    @GetMapping("/api/servers/events")
+    public List<Map<String, String>> serverEvents() { return routing.serverEvents(); }
+
     @GetMapping("/api/config")
-    public Map<String, String> config() { return Map.of("algorithm", routing.getAlgorithm()); }
+    public Map<String, Object> config() {
+        return Map.of("algorithm", routing.getAlgorithm(), "effectiveAlgorithm", routing.getEffectiveAlgorithm(),
+                "reason", routing.getAlgorithmReason());
+    }
 
     @PutMapping("/api/config/algorithm")
-    public Map<String, String> configureAlgorithm(@RequestBody Map<String, String> body) {
+    public Map<String, Object> configureAlgorithm(@RequestBody Map<String, String> body) {
         String algorithm = body.getOrDefault("algorithm", "");
         try { routing.setAlgorithm(algorithm); }
         catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage()); }
         return config();
+    }
+
+    @PostMapping("/api/admin/reset")
+    public Map<String, Object> resetDemoData() {
+        int bookingsRemoved = bookings.reset();
+        int backendRowsRemoved = 0;
+        List<String> backendResetFailures = new ArrayList<>();
+        for (BackendServer server : routing.activeServers()) {
+            try {
+                Map<?, ?> response = client.delete().uri(server.getUrl() + "/admin/seat-data")
+                        .retrieve().body(Map.class);
+                if (response != null && response.get("deleted") instanceof Number count)
+                    backendRowsRemoved += count.intValue();
+            } catch (Exception e) { backendResetFailures.add(server.getName()); }
+        }
+        metrics.reset();
+        return Map.of("bookingsRemoved", bookingsRemoved, "backendRowsRemoved", backendRowsRemoved,
+                "backendResetFailures", backendResetFailures, "metricsReset", true);
     }
 
     @PostMapping("/api/traffic/generate")

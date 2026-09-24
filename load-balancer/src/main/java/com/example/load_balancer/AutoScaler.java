@@ -45,7 +45,7 @@ public class AutoScaler {
 
     public synchronized Map<String, Object> ensureCapacity(int concurrency) {
         List<BackendServer> healthy = new ArrayList<>();
-        for (BackendServer server : registry.all()) {
+        for (BackendServer server : registry.active()) {
             if (server.isHealthy() || healthMonitor.checkNow(server)) healthy.add(server);
         }
         int desired = Math.min(maxServers, Math.max(3, (int) Math.ceil(concurrency / (double) requestsPerServer)));
@@ -73,7 +73,7 @@ public class AutoScaler {
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
             }
         }
-        int currentHealthy = (int) registry.all().stream().filter(BackendServer::isHealthy).count();
+        int currentHealthy = (int) registry.active().stream().filter(BackendServer::isHealthy).count();
         String message = currentHealthy >= desired ? "Capacity ready"
                 : !enabled ? "Autoscaling is disabled"
                 : "Some new backend instances did not become healthy";
@@ -108,7 +108,7 @@ public class AutoScaler {
             BackendServer server = entry.getKey();
             Process process = entry.getValue();
             if (server.getActiveConnections() != 0) continue;
-            registry.remove(server);
+            registry.retire(server);
             managed.remove(server);
             stop(process);
         }

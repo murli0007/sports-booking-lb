@@ -47,4 +47,11 @@ public class BookingController {
         list.sort(Comparator.comparingInt((Seat s) -> Integer.parseInt(s.getId().substring(1))));
         return list;
     }
+
+    @DeleteMapping("/admin/seat-data")
+    public Map<String, Integer> resetSeatData() {
+        int removed = (int) repo.count();
+        repo.deleteAllInBatch();
+        return Map.of("deleted", removed);
+    }
 }

@@ -7,12 +7,13 @@ Computer Networks PBL project: a sports venue booking site backed by a health-aw
 - Backend endpoints: `GET /health`, `GET /api/hello`, `GET /api/data`.
 - Sports venue booking site served at `http://localhost:8080/`: choose a venue, date, and available time slot. A confirmed booking is routed to one backend and shows which node handled it.
 - Live network dashboard at `http://localhost:8080/dashboard.html` with server health, traffic distribution, latency, recent requests, and a rolling activity chart.
-- Load balancer APIs: `GET /api/proxy/**`, `GET /api/servers`, `GET /api/metrics`, `GET /api/metrics/requests`, `GET /api/config`, `GET /api/bookings/availability`, and `POST /api/bookings`.
-- Change strategy with `PUT /api/config/algorithm` and generate real concurrent requests with `POST /api/traffic/generate`.
-- The traffic generator automatically scales the local backend pool when in-flight demand exceeds 2,000 requests per healthy server (configurable). New backend JVMs join health checks and routing; idle autoscaled JVMs are removed after two minutes. The dashboard marks these instances `AUTO`.
+- Load balancer APIs: `GET /api/proxy/**`, `GET /api/servers`, `GET /api/servers/events`, `GET /api/metrics`, `GET /api/metrics/requests`, `GET /api/config`, `GET /api/bookings/availability`, `POST /api/bookings`, and `POST /api/admin/reset`.
+- Routing defaults to `AUTO`: it uses round robin at normal load and least connections when concurrency rises or a backend is unhealthy. Round robin, least connections, and weighted round robin remain available as manual overrides with `PUT /api/config/algorithm`.
+- Generate concurrent traffic with `POST /api/traffic/generate`; the dashboard lets you set total requests and in-flight concurrency independently.
+- The traffic generator automatically scales the local backend pool when in-flight demand exceeds 2,000 requests per healthy server (configurable). New backend JVMs join health checks and routing; after two idle minutes their processes stop, while retired nodes, request totals, and scale events remain visible in the dashboard.
 - Health checks run every 3 seconds by default. Unhealthy nodes are skipped; if every node is unavailable, the proxy returns HTTP 503.
 - Existing `/book` and `/api/seats` endpoints remain available. Demo time slot reservations are coordinated in the load balancer process so simultaneous attempts for the same venue/date/time cannot both succeed.
-- Time slot reservations and metrics are in memory for this demonstration. Restarting the load balancer clears them; PostgreSQL persistence is a planned milestone.
+- Time slot reservations and metrics are in memory for this demonstration. Use **Reset demo data** in the dashboard to clear reservations, backend seat records, and traffic metrics without restarting services; PostgreSQL persistence is a planned milestone.
 
 ## Run locally
 

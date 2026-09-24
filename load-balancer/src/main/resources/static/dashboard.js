@@ -3,6 +3,7 @@ const number = (value) => new Intl.NumberFormat().format(Number(value || 0));
 const points = Array(30).fill(0);
 let previousTotal = null;
 let toastTimer;
+let latestEventKey = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -26,18 +27,18 @@ function showToast(message) {
 }
 
 function setCluster(servers) {
-  const healthy = servers.filter((server) => server.status === 'HEALTHY').length;
+  const active = servers.filter((server) => server.status !== 'SCALED_DOWN');
+  const healthy = active.filter((server) => server.status === 'HEALTHY').length;
+  const retired = servers.length - active.length;
   $('healthy-count').textContent = healthy;
-  $('healthy-count').nextElementSibling.textContent = `/ ${servers.length}`;
-  $('server-count').textContent = servers.length;
-  $('cluster-label').textContent = healthy === servers.length ? 'ALL SYSTEMS UP' : healthy === 0 ? 'OFFLINE' : 'DEGRADED';
-  $('cluster-copy').textContent = healthy === servers.length
-    ? 'All backend nodes are responding.'
-    : `${healthy} of ${servers.length} backend nodes healthy.`;
-  $('cluster-progress').style.width = `${servers.length ? (healthy / servers.length) * 100 : 0}%`;
-  $('health-caption').textContent = healthy === servers.length ? 'All systems operational' : `${servers.length - healthy} server${servers.length - healthy === 1 ? '' : 's'} unavailable`;
+  $('healthy-count').nextElementSibling.textContent = `/ ${active.length}`;
+  $('server-count').textContent = active.length;
+  $('cluster-label').textContent = healthy === active.length ? 'ALL SYSTEMS UP' : healthy === 0 ? 'OFFLINE' : 'DEGRADED';
+  $('cluster-copy').textContent = `${healthy} of ${active.length} active backend nodes healthy.${retired ? ` ${retired} scaled-down node${retired === 1 ? '' : 's'} retained in history.` : ''}`;
+  $('cluster-progress').style.width = `${active.length ? (healthy / active.length) * 100 : 0}%`;
+  $('health-caption').textContent = healthy === active.length ? 'All systems operational' : `${active.length - healthy} server${active.length - healthy === 1 ? '' : 's'} unavailable`;
   const dot = document.querySelector('.cluster-top .live-dot');
-  dot.style.background = healthy === servers.length ? 'var(--green)' : healthy ? 'var(--orange)' : 'var(--red)';
+  dot.style.background = healthy === active.length ? 'var(--green)' : healthy ? 'var(--orange)' : 'var(--red)';
 }
 
 function renderServers(servers) {
@@ -49,10 +50,12 @@ function renderServers(servers) {
   }
   servers.forEach((server) => {
     const healthy = server.status === 'HEALTHY';
+    const retired = server.status === 'SCALED_DOWN';
+    const statusLabel = retired ? 'SCALED DOWN' : healthy ? 'HEALTHY' : 'UNHEALTHY';
     const port = new URL(server.url).port || (new URL(server.url).protocol === 'https:' ? '443' : '80');
     const row = document.createElement('tr');
     row.innerHTML = `<td><div class="server-name"><span class="server-glyph">⌘</span>${escapeHtml(server.name)}${server.autoScaled ? '<span class="auto-scale-tag">AUTO</span>' : ''}</div></td>
-      <td><span class="status-pill ${healthy ? 'up' : 'down'}"><i></i>${healthy ? 'HEALTHY' : 'UNHEALTHY'}</span></td>
+      <td><span class="status-pill ${healthy ? 'up' : retired ? 'retired' : 'down'}"><i></i>${statusLabel}</span></td>
       <td class="table-number">${number(server.requests)}</td><td class="table-number">${number(server.activeConnections)}</td>
       <td class="endpoint">${escapeHtml(new URL(server.url).hostname)}:${escapeHtml(port)}</td>`;
     rows.appendChild(row);
@@ -147,12 +150,15 @@ function renderMetrics(metrics) {
 
 async function refreshDashboard() {
   try {
-    const [servers, metrics, requests] = await Promise.all([
-      api('/api/servers'), api('/api/metrics'), api('/api/metrics/requests'),
+    const [servers, metrics, requests, events, config] = await Promise.all([
+      api('/api/servers'), api('/api/metrics'), api('/api/metrics/requests'), api('/api/servers/events'), api('/api/config'),
     ]);
     renderServers(servers);
     renderMetrics(metrics);
     renderActivity(requests);
+    renderServerEvents(events);
+    $('algorithm-select').value = config.algorithm;
+    updateAlgorithmHint(config);
     $('last-updated').textContent = `Updated ${new Date().toLocaleTimeString()}`;
     $('last-updated').classList.remove('offline');
   } catch (error) {
@@ -167,17 +173,31 @@ async function loadConfig() {
   try {
     const config = await api('/api/config');
     $('algorithm-select').value = config.algorithm;
+    updateAlgorithmHint(config);
   } catch (_) { /* the status banner reports an unavailable API */ }
-  updateAlgorithmHint();
 }
 
-function updateAlgorithmHint() {
+function updateAlgorithmHint(config) {
   const hints = {
+    AUTO: 'Automatically chooses a strategy from server health and current load.',
     ROUND_ROBIN: 'Requests rotate evenly across healthy servers.',
     LEAST_CONNECTIONS: 'New requests go to the server with the fewest active connections.',
     WEIGHTED_ROUND_ROBIN: 'Traffic follows a 5 : 3 : 2 server weight ratio.',
   };
-  $('algorithm-hint').textContent = hints[$('algorithm-select').value];
+  const selected = $('algorithm-select').value;
+  const detail = selected === 'AUTO' && config?.effectiveAlgorithm
+    ? ` Current choice: ${config.effectiveAlgorithm.replaceAll('_', ' ').toLowerCase()} — ${config.reason}`
+    : '';
+  $('algorithm-hint').textContent = `${hints[selected]}${detail}`;
+}
+
+function renderServerEvents(events) {
+  const latest = events[0];
+  if (!latest) return;
+  $('server-event-note').textContent = `${new Date(latest.time).toLocaleTimeString()} · ${latest.message}`;
+  const key = `${latest.type}:${latest.time}`;
+  if (latestEventKey !== null && key !== latestEventKey) showToast(latest.message);
+  latestEventKey = key;
 }
 
 async function changeAlgorithm() {
@@ -186,12 +206,29 @@ async function changeAlgorithm() {
   try {
     const config = await api('/api/config/algorithm', { method: 'PUT', body: JSON.stringify({ algorithm: select.value }) });
     select.value = config.algorithm;
-    updateAlgorithmHint();
+    updateAlgorithmHint(config);
     showToast(`Algorithm changed to ${select.options[select.selectedIndex].text}`);
   } catch (error) {
     showToast(error.message);
     await loadConfig();
   } finally { select.disabled = false; }
+}
+
+async function resetDemoData() {
+  if (!window.confirm('Reset bookings, backend seat data, and traffic metrics?')) return;
+  const button = $('reset-demo-button');
+  button.disabled = true;
+  try {
+    const result = await api('/api/admin/reset', { method: 'POST', body: '{}' });
+    previousTotal = null;
+    points.fill(0);
+    const note = result.backendResetFailures.length
+      ? `Reset completed with backend failures: ${result.backendResetFailures.join(', ')}`
+      : `Reset complete · ${number(result.bookingsRemoved)} bookings and ${number(result.backendRowsRemoved)} backend records cleared`;
+    showToast(note);
+    await refreshDashboard();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
 }
 
 async function generateTraffic() {
@@ -234,6 +271,7 @@ $('algorithm-select').addEventListener('change', changeAlgorithm);
 $('generate-button').addEventListener('click', generateTraffic);
 $('refresh-button').addEventListener('click', refreshDashboard);
 $('servers-refresh').addEventListener('click', refreshDashboard);
+$('reset-demo-button').addEventListener('click', resetDemoData);
 $('decrease-count').addEventListener('click', () => { $('request-count').value = Math.max(1, Number($('request-count').value || 1) - 10); });
 $('increase-count').addEventListener('click', () => { $('request-count').value = Math.min(10000, Number($('request-count').value || 0) + 10); });
 $('decrease-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.max(1, Number($('concurrency-count').value || 1) - 10); });

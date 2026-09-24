@@ -15,7 +15,7 @@ public class HealthMonitor {
 
     @Scheduled(fixedDelayString = "${balancer.health-check-ms:3000}")
     public void checkServers() {
-        registry.all().forEach(server -> {
+        registry.active().forEach(server -> {
             try {
                 client.get().uri(server.getUrl() + "/health").retrieve().toBodilessEntity();
                 server.setHealthy(true);

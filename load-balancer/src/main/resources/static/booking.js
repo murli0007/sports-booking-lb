@@ -120,14 +120,18 @@ async function refreshNetworkStatus() {
     const [servers, metrics, config] = await Promise.all([
       requestJson('/api/servers'), requestJson('/api/metrics'), requestJson('/api/config'),
     ]);
-    const up = servers.filter((server) => server.status === 'HEALTHY').length;
-    byId('hero-network-state').textContent = up === servers.length ? 'ALL SERVERS ONLINE' : `${up} OF ${servers.length} ONLINE`;
-    servers.slice(0, 3).forEach((server, index) => {
+    const activeServers = servers.filter((server) => server.status !== 'SCALED_DOWN');
+    const up = activeServers.filter((server) => server.status === 'HEALTHY').length;
+    byId('hero-network-state').textContent = up === activeServers.length ? 'ALL SERVERS ONLINE' : `${up} OF ${activeServers.length} ONLINE`;
+    activeServers.slice(0, 3).forEach((server, index) => {
       const node = byId(`hero-health-${index + 1}`);
       if (node) { node.classList.toggle('server-down', server.status !== 'HEALTHY'); node.title = server.status; }
     });
     byId('hero-request-count').textContent = new Intl.NumberFormat().format(metrics.totalRequests || 0);
-    byId('venue-live-text').textContent = `${servers.length} booking servers · ${config.algorithm.replaceAll('_', ' ').toLowerCase()}`;
+    const strategy = config.algorithm === 'AUTO'
+      ? `auto · ${config.effectiveAlgorithm.replaceAll('_', ' ').toLowerCase()}`
+      : config.algorithm.replaceAll('_', ' ').toLowerCase();
+    byId('venue-live-text').textContent = `${activeServers.length} booking servers · ${strategy}`;
   } catch (_) {
     byId('hero-network-state').textContent = 'NETWORK OFFLINE';
     byId('venue-live-text').textContent = 'Booking network is starting';

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -19,15 +20,19 @@ public class BookingService {
     private final RoutingService routing;
     private final ConcurrentHashMap<String, Booking> bookings = new ConcurrentHashMap<>();
     private final java.util.Set<String> pending = ConcurrentHashMap.newKeySet();
+    private final ReentrantReadWriteLock resetLock = new ReentrantReadWriteLock();
 
     public BookingService(RoutingService routing) { this.routing = routing; }
 
     public List<Map<String, Object>> availability(String venueId, String date) {
         validateVenueAndDate(venueId, date);
-        return TIMES.stream().map(time -> {
-            String key = key(venueId, date, time);
-            return Map.<String, Object>of("time", time, "booked", bookings.containsKey(key) || pending.contains(key));
-        }).toList();
+        resetLock.readLock().lock();
+        try {
+            return TIMES.stream().map(time -> {
+                String key = key(venueId, date, time);
+                return Map.<String, Object>of("time", time, "booked", bookings.containsKey(key) || pending.contains(key));
+            }).toList();
+        } finally { resetLock.readLock().unlock(); }
     }
 
     public Booking reserve(String venueId, String date, String time, String customerName) {
@@ -35,17 +40,30 @@ public class BookingService {
         if (!TIMES.contains(time)) throw new IllegalArgumentException("Choose one of the listed booking times.");
         String name = customerName == null ? "" : customerName.trim();
         if (name.isBlank() || name.length() > 60) throw new IllegalArgumentException("Enter your name (up to 60 characters).");
-        String key = key(venueId, date, time);
-        if (bookings.containsKey(key) || !pending.add(key)) throw new SlotAlreadyBookedException();
+        resetLock.readLock().lock();
         try {
-            Map<String, Object> result = routing.postBooking(key);
-            if (!Boolean.TRUE.equals(result.get("success"))) throw new SlotAlreadyBookedException();
-            Booking booking = new Booking(UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
-                    venueId, VENUES.get(venueId), date, time, name,
-                    String.valueOf(result.get("serverName")), ((Number) result.get("latencyMs")).longValue());
-            bookings.put(key, booking);
-            return booking;
-        } finally { pending.remove(key); }
+            String key = key(venueId, date, time);
+            if (bookings.containsKey(key) || !pending.add(key)) throw new SlotAlreadyBookedException();
+            try {
+                Map<String, Object> result = routing.postBooking(key);
+                if (!Boolean.TRUE.equals(result.get("success"))) throw new SlotAlreadyBookedException();
+                Booking booking = new Booking(UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                        venueId, VENUES.get(venueId), date, time, name,
+                        String.valueOf(result.get("serverName")), ((Number) result.get("latencyMs")).longValue());
+                bookings.put(key, booking);
+                return booking;
+            } finally { pending.remove(key); }
+        } finally { resetLock.readLock().unlock(); }
+    }
+
+    public int reset() {
+        resetLock.writeLock().lock();
+        try {
+            int removed = bookings.size();
+            bookings.clear();
+            pending.clear();
+            return removed;
+        } finally { resetLock.writeLock().unlock(); }
     }
 
     private void validateVenueAndDate(String venueId, String date) {

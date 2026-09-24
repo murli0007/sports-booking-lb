@@ -20,7 +20,9 @@ public class RoutingService {
     private final RestClient client;
     private final AtomicLong sequence = new AtomicLong();
     private final Object selectionLock = new Object();
-    private volatile String algorithm = "ROUND_ROBIN";
+    private volatile String algorithm = "AUTO";
+    private volatile String effectiveAlgorithm = "ROUND_ROBIN";
+    private volatile String algorithmReason = "Normal load; distributing requests evenly.";
 
     public RoutingService(ServerRegistry registry, HealthMonitor monitor, MetricsService metrics,
                           @Qualifier("backendRestClient") RestClient client) {
@@ -72,21 +74,45 @@ public class RoutingService {
     }
 
     private List<BackendServer> selectCandidates(String path) {
-        List<BackendServer> all = registry.all();
+        List<BackendServer> all = registry.active();
         List<BackendServer> healthy = new ArrayList<>();
         for (BackendServer server : all) {
             if (server.isHealthy() || monitor.checkNow(server)) healthy.add(server);
         }
         if (healthy.isEmpty()) { metrics.recordFailure(path); throw new NoHealthyBackendException(); }
         synchronized (selectionLock) {
-            List<BackendServer> candidates = orderedCandidates(healthy, all);
+            String selectedAlgorithm = chooseAlgorithm(healthy, all);
+            List<BackendServer> candidates = orderedCandidates(healthy, all, selectedAlgorithm);
             candidates.get(0).begin();
             return candidates;
         }
     }
 
-    private List<BackendServer> orderedCandidates(List<BackendServer> healthy, List<BackendServer> all) {
-        return switch (algorithm) {
+    private String chooseAlgorithm(List<BackendServer> healthy, List<BackendServer> all) {
+        if (!"AUTO".equals(algorithm)) {
+            effectiveAlgorithm = algorithm;
+            algorithmReason = "Manual override selected.";
+            return algorithm;
+        }
+        if (healthy.size() < all.size()) {
+            effectiveAlgorithm = "LEAST_CONNECTIONS";
+            algorithmReason = "A backend is unhealthy; routing to the least busy healthy server.";
+        } else {
+            int busiest = healthy.stream().mapToInt(BackendServer::getActiveConnections).max().orElse(0);
+            double average = healthy.stream().mapToInt(BackendServer::getActiveConnections).average().orElse(0);
+            if (busiest >= 100 || average >= 25) {
+                effectiveAlgorithm = "LEAST_CONNECTIONS";
+                algorithmReason = "High concurrent load; routing to the least busy server.";
+            } else {
+                effectiveAlgorithm = "ROUND_ROBIN";
+                algorithmReason = "Normal load; distributing requests evenly.";
+            }
+        }
+        return effectiveAlgorithm;
+    }
+
+    private List<BackendServer> orderedCandidates(List<BackendServer> healthy, List<BackendServer> all, String selectedAlgorithm) {
+        return switch (selectedAlgorithm) {
             case "LEAST_CONNECTIONS" -> healthy.stream().sorted(Comparator.comparingInt(BackendServer::getActiveConnections)).toList();
             case "WEIGHTED_ROUND_ROBIN" -> weightedOrder(healthy, all);
             default -> roundRobinOrder(healthy);
@@ -101,24 +127,30 @@ public class RoutingService {
     }
 
     private List<BackendServer> weightedOrder(List<BackendServer> healthy, List<BackendServer> all) {
-        List<BackendServer> order = new ArrayList<>();
-        long position = Math.floorMod(sequence.getAndIncrement(), 10);
-        for (int offset = 0; offset < 10; offset++) {
-            int slot = (int) ((position + offset) % 10);
-            int selected = slot < 5 ? 0 : slot < 8 ? 1 : 2;
-            BackendServer server = all.get(selected);
-            if (healthy.contains(server) && !order.contains(server)) order.add(server);
+        List<BackendServer> schedule = new ArrayList<>();
+        for (int index = 0; index < all.size(); index++) {
+            BackendServer server = all.get(index);
+            if (!healthy.contains(server)) continue;
+            int weight = index < 3 ? new int[]{5, 3, 2}[index] : 1;
+            for (int slot = 0; slot < weight; slot++) schedule.add(server);
         }
+        BackendServer selected = schedule.get((int) Math.floorMod(sequence.getAndIncrement(), schedule.size()));
+        List<BackendServer> order = new ArrayList<>();
+        order.add(selected);
         for (BackendServer server : healthy) if (!order.contains(server)) order.add(server);
         return order;
     }
 
     public List<BackendServer> servers() { return registry.all(); }
+    public List<BackendServer> activeServers() { return registry.active(); }
+    public List<Map<String, String>> serverEvents() { return registry.events(); }
     public String getAlgorithm() { return algorithm; }
+    public String getEffectiveAlgorithm() { return effectiveAlgorithm; }
+    public String getAlgorithmReason() { return algorithmReason; }
     public void setAlgorithm(String requested) {
         String normalized = requested.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
-        if (!List.of("ROUND_ROBIN", "LEAST_CONNECTIONS", "WEIGHTED_ROUND_ROBIN").contains(normalized))
-            throw new IllegalArgumentException("Algorithm must be ROUND_ROBIN, LEAST_CONNECTIONS, or WEIGHTED_ROUND_ROBIN");
+        if (!List.of("AUTO", "ROUND_ROBIN", "LEAST_CONNECTIONS", "WEIGHTED_ROUND_ROBIN").contains(normalized))
+            throw new IllegalArgumentException("Algorithm must be AUTO, ROUND_ROBIN, LEAST_CONNECTIONS, or WEIGHTED_ROUND_ROBIN");
         algorithm = normalized;
     }
 }
