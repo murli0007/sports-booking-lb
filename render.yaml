@@ -10,10 +10,14 @@ services:
     healthCheckPath: /health
     envVars:
       - key: BALANCER_AUTOSCALE_MAX_SERVERS
-        value: "5"
+        value: "3"
+      - key: BALANCER_BASE_SERVERS
+        value: "1"
       - key: BALANCER_AUTOSCALE_REQUESTS_PER_SERVER
         value: "2000"
       - key: BALANCER_AUTOSCALE_SCALE_IN_IDLE_MS
         value: "30000"
       - key: BALANCER_AUTOSCALE_BACKEND_HEAP
-        value: 96m
+        value: 80m
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:ActiveProcessorCount=1 -Xss256k -XX:MaxMetaspaceSize=80m -XX:ReservedCodeCacheSize=24m -XX:CICompilerCount=2"

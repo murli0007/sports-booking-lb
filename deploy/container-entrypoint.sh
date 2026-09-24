@@ -3,6 +3,7 @@ set -eu
 
 BACKEND_JAR=/app/backend-server/target/backend-server-0.0.1-SNAPSHOT.jar
 BACKEND_HEAP=${BALANCER_BACKEND_HEAP:-96m}
+BASE_SERVERS=${BALANCER_BASE_SERVERS:-3}
 JAVA=${JAVA_HOME:+$JAVA_HOME/bin/}java
 PIDS=""
 APP_PID=""
@@ -23,11 +24,14 @@ stop_children() {
 }
 trap stop_children EXIT INT TERM
 
-start_backend 8081 Server-1
-start_backend 8082 Server-2
-start_backend 8083 Server-3
+index=1
+while [ "$index" -le "$BASE_SERVERS" ]; do
+  port=$((8080 + index))
+  start_backend "$port" "Server-$index"
+  index=$((index + 1))
+done
 
-"$JAVA" -Xms32m -Xmx192m -jar /app/load-balancer/target/load-balancer-0.0.1-SNAPSHOT.jar \
+"$JAVA" -Xms32m -Xmx128m -jar /app/load-balancer/target/load-balancer-0.0.1-SNAPSHOT.jar \
   --server.port="${PORT:-8080}" --server.address=0.0.0.0 &
 APP_PID=$!
 wait "$APP_PID"
