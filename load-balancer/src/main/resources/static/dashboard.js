@@ -66,13 +66,22 @@ function renderDistribution(servers) {
   $('distribution-total').textContent = number(total);
   const circumference = 389.56;
   let offset = 0;
-  const colors = ['#a18fff', '#53d5b1', '#63aaff'];
-  servers.slice(0, 3).forEach((server, index) => {
-    const circle = $(`donut-${index + 1}`);
+  const colors = ['#a18fff', '#53d5b1', '#63aaff', '#ffb47d', '#f28da8', '#75d6cf', '#c995ff', '#f0d36f', '#8ac3ff', '#e69f76'];
+  const segments = $('donut-segments');
+  segments.replaceChildren();
+  servers.forEach((server, index) => {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', '80');
+    circle.setAttribute('cy', '80');
+    circle.setAttribute('r', '62');
+    circle.classList.add('donut-segment');
     const share = total ? Number(server.requests || 0) / total : 0;
     const length = Math.max(share * circumference - (share ? 3 : 0), 0);
     circle.style.strokeDasharray = `${length} ${circumference - length}`;
     circle.style.strokeDashoffset = `${-offset}`;
+    circle.style.stroke = colors[index % colors.length];
+    circle.setAttribute('aria-label', `${server.name}: ${number(server.requests)} requests`);
+    segments.appendChild(circle);
     offset += share * circumference;
   });
   const list = $('distribution-list');
@@ -88,7 +97,7 @@ function renderDistribution(servers) {
     const row = document.createElement('div');
     row.className = 'distribution-row';
     const share = Math.round((Number(server.requests || 0) / total) * 100);
-    row.innerHTML = `<i style="background:${colors[index % colors.length]}"></i><span>${escapeHtml(server.name)} <span style="color:#758198">${share}%</span></span><b>${number(server.requests)}</b>`;
+    row.innerHTML = `<i style="background:${colors[index % colors.length]}"></i><span>${escapeHtml(server.name)}${server.autoScaled ? ' <span style="color:#8dc5ff">AUTO</span>' : ''} <span style="color:#758198">${share}%</span></span><b>${number(server.requests)}</b>`;
     list.appendChild(row);
   });
 }
