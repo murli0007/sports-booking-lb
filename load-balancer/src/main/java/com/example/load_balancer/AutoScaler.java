@@ -21,7 +21,6 @@ public class AutoScaler {
     private final boolean enabled;
     private final int requestsPerServer;
     private final int maxServers;
-    private final int baseServers;
     private final long scaleInIdleMs;
     private final String backendHeap;
     private final Path backendJar;
@@ -32,7 +31,6 @@ public class AutoScaler {
                       @Value("${balancer.autoscale.enabled:true}") boolean enabled,
                       @Value("${balancer.autoscale.requests-per-server:2000}") int requestsPerServer,
                       @Value("${balancer.autoscale.max-servers:10}") int maxServers,
-                      @Value("${balancer.base-servers:3}") int baseServers,
                       @Value("${balancer.autoscale.scale-in-idle-ms:30000}") long scaleInIdleMs,
                       @Value("${balancer.autoscale.backend-heap:160m}") String backendHeap,
                       @Value("${balancer.autoscale.backend-jar:}") String configuredJar) {
@@ -40,8 +38,7 @@ public class AutoScaler {
         this.healthMonitor = healthMonitor;
         this.enabled = enabled;
         this.requestsPerServer = Math.max(1, requestsPerServer);
-        this.baseServers = Math.max(1, baseServers);
-        this.maxServers = Math.max(this.baseServers, maxServers);
+        this.maxServers = Math.max(3, maxServers);
         this.scaleInIdleMs = Math.max(10000, scaleInIdleMs);
         this.backendHeap = backendHeap;
         this.backendJar = resolveJar(configuredJar);
@@ -53,7 +50,7 @@ public class AutoScaler {
         for (BackendServer server : registry.active()) {
             if (server.isHealthy() || healthMonitor.checkNow(server)) healthy.add(server);
         }
-        int desired = Math.min(maxServers, Math.max(baseServers, (int) Math.ceil(concurrency / (double) requestsPerServer)));
+        int desired = Math.min(maxServers, Math.max(3, (int) Math.ceil(concurrency / (double) requestsPerServer)));
         if (enabled) retireExcess(desired);
         java.util.Set<BackendServer> initiallyHealthy = java.util.Set.copyOf(healthy);
         healthy = new ArrayList<>();
@@ -136,7 +133,7 @@ public class AutoScaler {
     public synchronized void scaleInWhenIdle() {
         if (managed.isEmpty() || lastDemandAt == 0 || System.currentTimeMillis() - lastDemandAt < scaleInIdleMs) return;
         if (registry.active().stream().anyMatch(server -> server.getActiveConnections() != 0)) return;
-        retireExcess(baseServers);
+        retireExcess(3);
     }
 
     public synchronized void recordDemand() {
@@ -145,7 +142,7 @@ public class AutoScaler {
 
     private void retireExcess(int desiredActive) {
         List<BackendServer> active = registry.active();
-        int target = Math.max(baseServers, desiredActive);
+        int target = Math.max(3, desiredActive);
         if (active.size() <= target) return;
         active.stream().filter(BackendServer::isAutoScaled).filter(server -> server.getActiveConnections() == 0)
                 .sorted(java.util.Comparator.comparingInt(this::port).reversed())

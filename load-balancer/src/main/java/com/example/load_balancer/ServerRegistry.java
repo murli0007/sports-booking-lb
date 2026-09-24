@@ -15,15 +15,8 @@ public class ServerRegistry {
     private final ArrayDeque<Map<String, String>> lifecycleEvents = new ArrayDeque<>();
     public ServerRegistry(@Value("${balancer.backend-1:http://localhost:8081}") String first,
                           @Value("${balancer.backend-2:http://localhost:8082}") String second,
-                          @Value("${balancer.backend-3:http://localhost:8083}") String third,
-                          @Value("${balancer.base-servers:3}") int baseServers) {
-        List<BackendServer> initial = new ArrayList<>();
-        List<String> configured = List.of(first, second, third);
-        for (int i = 0; i < Math.max(1, baseServers); i++) {
-            String url = i < configured.size() ? configured.get(i) : "http://localhost:" + (8081 + i);
-            initial.add(new BackendServer("Server-" + (i + 1), url));
-        }
-        servers = new CopyOnWriteArrayList<>(initial);
+                          @Value("${balancer.backend-3:http://localhost:8083}") String third) {
+        servers = new CopyOnWriteArrayList<>(List.of(new BackendServer("Server-1", first), new BackendServer("Server-2", second), new BackendServer("Server-3", third)));
     }
     public List<BackendServer> all() { return List.copyOf(servers); }
     public List<BackendServer> active() { return servers.stream().filter(server -> !server.isRetired()).toList(); }
