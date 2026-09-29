@@ -1,8 +1,8 @@
 # 🌐 Live Site
 
 You can access the live application directly from anywhere (when the local server & tunnel are running):
-* 🏟️ **[Sports Booking Platform](https://provinces-throwing-publication-therefore.trycloudflare.com/booking.html)**
-* 📊 **[Operations & Auto-Scaler Dashboard](https://provinces-throwing-publication-therefore.trycloudflare.com/dashboard.html)**
+* 🏟️ **[Sports Booking Platform](https://legislation-brick-services-referred.trycloudflare.com/booking.html)**
+* 📊 **[Operations & Auto-Scaler Dashboard](https://legislation-brick-services-referred.trycloudflare.com/dashboard.html)**
 
 --- 
 
