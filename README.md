@@ -1,8 +1,8 @@
 # 🌐 Live Site
 
 You can access the live application directly from anywhere (when the local server & tunnel are running):
-* 🏟️ **[Sports Booking Platform](https://toner-ellen-procurement-coupons.trycloudflare.com/booking.html)**
-* 📊 **[Operations & Auto-Scaler Dashboard](https://toner-ellen-procurement-coupons.trycloudflare.com/dashboard.html)**
+* 🏟️ **[Sports Booking Platform](https://arguments-urge-fisheries-buildings.trycloudflare.com/booking.html)**
+* 📊 **[Operations & Auto-Scaler Dashboard](https://arguments-urge-fisheries-buildings.trycloudflare.com/dashboard.html)**
 
 --- 
 
