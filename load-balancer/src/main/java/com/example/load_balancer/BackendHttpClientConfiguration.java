@@ -14,18 +14,18 @@ import org.springframework.web.client.RestClient;
 public class BackendHttpClientConfiguration {
     @Bean(destroyMethod = "shutdown")
     ExecutorService backendHttpExecutor() {
-        return Executors.newFixedThreadPool(128, Thread.ofPlatform().name("backend-http-", 0).factory());
+        return Executors.newVirtualThreadPerTaskExecutor();
     }
 
     @Bean("backendRestClient")
     RestClient backendRestClient(@Qualifier("backendHttpExecutor") ExecutorService executor) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .executor(executor)
-                .connectTimeout(Duration.ofSeconds(2))
+                .connectTimeout(Duration.ofSeconds(5))
                 .version(HttpClient.Version.HTTP_1_1)
                 .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(Duration.ofSeconds(10));
+        requestFactory.setReadTimeout(Duration.ofSeconds(15));
         return RestClient.builder().requestFactory(requestFactory).build();
     }
 }

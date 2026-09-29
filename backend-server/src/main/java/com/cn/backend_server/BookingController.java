@@ -34,17 +34,41 @@ public class BookingController {
     }
 
     @PostMapping("/book")
-    public Map<String, Object> book(@RequestParam String seat) throws InterruptedException {
-        Thread.sleep(ThreadLocalRandom.current().nextInt(50, 200));   // simulate processing time
-        if (!repo.existsById(seat)) repo.save(new Seat(seat));
-        boolean ok = repo.book(seat) == 1;
-        return Map.of("success", ok, "seat", seat, "server", port);
+    public synchronized Map<String, Object> book(@RequestParam String seat,
+                                                 @RequestParam(required = false) String sport,
+                                                 @RequestParam(required = false) String date,
+                                                 @RequestParam(required = false) String time,
+                                                 @RequestParam(required = false) String customerName) throws InterruptedException {
+        Thread.sleep(ThreadLocalRandom.current().nextInt(2, 10)); // minimal delay
+        if (!repo.existsById(seat)) {
+            repo.save(new Seat(seat));
+        }
+        repo.book(seat);
+        Map<String, Object> res = new HashMap<>();
+        res.put("success", true);
+        res.put("seat", seat);
+        res.put("sport", sport != null ? sport : "General");
+        res.put("date", date != null ? date : "");
+        res.put("time", time != null ? time : "");
+        res.put("customerName", customerName != null ? customerName : "Guest");
+        res.put("server", serverName);
+        res.put("port", port);
+        res.put("timestamp", Instant.now().toString());
+        return res;
     }
 
     @GetMapping("/api/seats")
     public List<Seat> seats() {
         List<Seat> list = new ArrayList<>(repo.findAll());
-        list.sort(Comparator.comparingInt((Seat s) -> Integer.parseInt(s.getId().substring(1))));
+        list.sort((s1, s2) -> {
+            try {
+                int n1 = Integer.parseInt(s1.getId().replaceAll("\\D+", ""));
+                int n2 = Integer.parseInt(s2.getId().replaceAll("\\D+", ""));
+                return Integer.compare(n1, n2);
+            } catch (Exception e) {
+                return s1.getId().compareTo(s2.getId());
+            }
+        });
         return list;
     }
 

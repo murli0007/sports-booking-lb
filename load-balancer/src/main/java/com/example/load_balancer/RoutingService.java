@@ -31,43 +31,59 @@ public class RoutingService {
 
     public Object get(String path) {
         List<BackendServer> candidates = selectCandidates(path);
-        for (int index = 0; index < candidates.size(); index++) {
-            BackendServer server = candidates.get(index);
-            if (index > 0) server.begin();
+        String normalizedPath = path.startsWith("/") ? path : "/" + path;
+        for (BackendServer server : candidates) {
+            server.begin();
             long start = System.nanoTime();
             try {
-                Object response = client.get().uri(server.getUrl() + path).retrieve().body(Object.class);
-                metrics.recordSuccess(server, (System.nanoTime() - start) / 1_000_000, path);
+                Object response = client.get().uri(server.getUrl() + normalizedPath).retrieve().body(Object.class);
+                server.recordSuccess();
+                metrics.recordSuccess(server, (System.nanoTime() - start) / 1_000_000, normalizedPath);
                 return response;
-            } catch (Exception ignored) {
-                server.setHealthy(false);
-            } finally { server.end(); }
+            } catch (Exception e) {
+                System.err.println("Routing get failed on " + server.getName() + " for path " + normalizedPath + ": " + e.getClass().getName() + " - " + e.getMessage());
+                server.recordFailure();
+            } finally {
+                server.end();
+            }
         }
         metrics.recordFailure(path);
         throw new NoHealthyBackendException();
     }
 
     public Map<String, Object> postBooking(String slotId) {
+        return postBooking(slotId, Map.of());
+    }
+
+    public Map<String, Object> postBooking(String slotId, Map<String, String> queryParams) {
         String path = "/book";
         List<BackendServer> candidates = selectCandidates(path);
-        for (int index = 0; index < candidates.size(); index++) {
-            BackendServer server = candidates.get(index);
-            if (index > 0) server.begin();
+        for (BackendServer server : candidates) {
+            server.begin();
             long start = System.nanoTime();
             try {
-                var uri = UriComponentsBuilder.fromUriString(server.getUrl()).path(path)
-                        .queryParam("seat", slotId).build().encode(StandardCharsets.UTF_8).toUri();
+                var builder = UriComponentsBuilder.fromUriString(server.getUrl()).path(path)
+                        .queryParam("seat", slotId);
+                if (queryParams != null) {
+                    queryParams.forEach(builder::queryParam);
+                }
+                var uri = builder.build().encode(StandardCharsets.UTF_8).toUri();
                 Map<?, ?> response = client.post().uri(uri).retrieve().body(Map.class);
                 long latency = (System.nanoTime() - start) / 1_000_000;
+                server.recordSuccess();
                 metrics.recordSuccess(server, latency, path);
                 Map<String, Object> routed = new java.util.HashMap<>();
                 if (response != null) response.forEach((key, value) -> routed.put(String.valueOf(key), value));
                 routed.put("serverName", server.getName());
+                routed.put("serverUrl", server.getUrl());
                 routed.put("latencyMs", latency);
+                routed.put("algorithm", getEffectiveAlgorithm());
                 return routed;
-            } catch (Exception ignored) {
-                server.setHealthy(false);
-            } finally { server.end(); }
+            } catch (Exception e) {
+                server.recordFailure();
+            } finally {
+                server.end();
+            }
         }
         metrics.recordFailure(path);
         throw new NoHealthyBackendException();
@@ -77,14 +93,18 @@ public class RoutingService {
         List<BackendServer> all = registry.active();
         List<BackendServer> healthy = new ArrayList<>();
         for (BackendServer server : all) {
-            if (server.isHealthy() || monitor.checkNow(server)) healthy.add(server);
+            if (server.isHealthy()) healthy.add(server);
         }
-        if (healthy.isEmpty()) { metrics.recordFailure(path); throw new NoHealthyBackendException(); }
+        if (healthy.isEmpty()) {
+            healthy = new ArrayList<>(all);
+        }
+        if (healthy.isEmpty()) {
+            metrics.recordFailure(path);
+            throw new NoHealthyBackendException();
+        }
         synchronized (selectionLock) {
             String selectedAlgorithm = chooseAlgorithm(healthy, all);
-            List<BackendServer> candidates = orderedCandidates(healthy, all, selectedAlgorithm);
-            candidates.get(0).begin();
-            return candidates;
+            return orderedCandidates(healthy, all, selectedAlgorithm);
         }
     }
 
@@ -100,7 +120,7 @@ public class RoutingService {
         } else {
             int busiest = healthy.stream().mapToInt(BackendServer::getActiveConnections).max().orElse(0);
             double average = healthy.stream().mapToInt(BackendServer::getActiveConnections).average().orElse(0);
-            if (busiest >= 100 || average >= 25) {
+            if (busiest >= 50 || average >= 10) {
                 effectiveAlgorithm = "LEAST_CONNECTIONS";
                 algorithmReason = "High concurrent load; routing to the least busy server.";
             } else {
@@ -113,10 +133,20 @@ public class RoutingService {
 
     private List<BackendServer> orderedCandidates(List<BackendServer> healthy, List<BackendServer> all, String selectedAlgorithm) {
         return switch (selectedAlgorithm) {
-            case "LEAST_CONNECTIONS" -> healthy.stream().sorted(Comparator.comparingInt(BackendServer::getActiveConnections)).toList();
+            case "LEAST_CONNECTIONS" -> leastConnectionsOrder(healthy);
             case "WEIGHTED_ROUND_ROBIN" -> weightedOrder(healthy, all);
             default -> roundRobinOrder(healthy);
         };
+    }
+
+    private List<BackendServer> leastConnectionsOrder(List<BackendServer> healthy) {
+        int offset = (int) Math.floorMod(sequence.getAndIncrement(), healthy.size());
+        List<BackendServer> rotated = new ArrayList<>(healthy.size());
+        for (int i = 0; i < healthy.size(); i++) {
+            rotated.add(healthy.get((offset + i) % healthy.size()));
+        }
+        rotated.sort(Comparator.comparingInt(BackendServer::getActiveConnections));
+        return rotated;
     }
 
     private List<BackendServer> roundRobinOrder(List<BackendServer> healthy) {
@@ -134,6 +164,7 @@ public class RoutingService {
             int weight = index < 3 ? new int[]{5, 3, 2}[index] : 1;
             for (int slot = 0; slot < weight; slot++) schedule.add(server);
         }
+        if (schedule.isEmpty()) return healthy;
         BackendServer selected = schedule.get((int) Math.floorMod(sequence.getAndIncrement(), schedule.size()));
         List<BackendServer> order = new ArrayList<>();
         order.add(selected);

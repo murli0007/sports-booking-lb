@@ -18,15 +18,33 @@ public class HealthMonitor {
         registry.active().forEach(server -> {
             try {
                 client.get().uri(server.getUrl() + "/health").retrieve().toBodilessEntity();
-                server.setHealthy(true);
-            } catch (Exception ignored) { server.setHealthy(false); }
+                server.recordSuccess();
+            } catch (Exception e) {
+                System.err.println("Health check failed for " + server.getName() + " (" + server.getUrl() + "): " + e.getClass().getName() + " - " + e.getMessage());
+                server.recordFailure();
+            }
         });
     }
 
     public boolean checkNow(BackendServer server) {
         try {
             client.get().uri(server.getUrl() + "/health").retrieve().toBodilessEntity();
-            server.setHealthy(true); return true;
-        } catch (Exception ignored) { server.setHealthy(false); return false; }
+            server.recordSuccess();
+            return true;
+        } catch (Exception e) {
+            System.err.println("checkNow failed for " + server.getName() + " (" + server.getUrl() + "): " + e.getClass().getName() + " - " + e.getMessage());
+            server.recordFailure();
+            return false;
+        }
+    }
+
+    public boolean probe(BackendServer server) {
+        try {
+            client.get().uri(server.getUrl() + "/health").retrieve().toBodilessEntity();
+            server.recordSuccess();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 }

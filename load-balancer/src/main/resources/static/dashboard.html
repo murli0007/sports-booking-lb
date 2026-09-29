@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="app-shell">
   <aside class="sidebar">
@@ -63,9 +63,22 @@
         <div class="panel-heading"><div><div class="panel-title">Traffic lab</div><div class="panel-desc">Configure and generate load</div></div><span class="lab-icon">⌁</span></div>
         <label class="field-label" for="algorithm-select">ROUTING ALGORITHM</label><div class="select-wrap"><select id="algorithm-select"><option value="AUTO">Auto (recommended)</option><option value="ROUND_ROBIN">Round robin</option><option value="LEAST_CONNECTIONS">Least connections</option><option value="WEIGHTED_ROUND_ROBIN">Weighted round robin</option></select><span>⌄</span></div>
         <p class="algorithm-hint" id="algorithm-hint">Requests rotate evenly across healthy servers.</p>
-        <div class="field-divider"></div><label class="field-label" for="request-count">TOTAL REQUESTS</label><div class="request-control"><button id="decrease-count" aria-label="Decrease request count">−</button><input id="request-count" type="number" min="1" max="10000" value="10000"><button id="increase-count" aria-label="Increase request count">+</button><span>requests</span></div>
-        <label class="field-label concurrency-label" for="concurrency-count">IN FLIGHT AT ONCE</label><div class="request-control"><button id="decrease-concurrency" aria-label="Decrease concurrent requests">−</button><input id="concurrency-count" type="number" min="1" max="10000" value="10000"><button id="increase-concurrency" aria-label="Increase concurrent requests">+</button><span>at once</span></div>
-        <p class="algorithm-hint">Choose a total from 1 to 10,000. The default releases all 10,000 requests together.</p>
+        <div class="field-divider"></div><label class="field-label" for="request-count">TOTAL REQUESTS</label><div class="request-control"><button id="decrease-count" aria-label="Decrease request count">−</button><input id="request-count" type="number" min="1" max="10000" value="300"><button id="increase-count" aria-label="Increase request count">+</button><span>requests</span></div>
+        <label class="field-label concurrency-label" for="concurrency-count">IN FLIGHT AT ONCE</label><div class="request-control"><button id="decrease-concurrency" aria-label="Decrease concurrent requests">−</button><input id="concurrency-count" type="number" min="1" max="10000" value="100"><button id="increase-concurrency" aria-label="Increase concurrent requests">+</button><span>at once</span></div>
+        <div class="field-divider"></div>
+        <div class="autoscale-callout">
+          <div class="autoscale-callout-head">
+            <span class="autoscale-tag">⚡ AUTOSCALING CONTROLS</span>
+            <span class="autoscale-status-live" id="autoscale-status-label">● ACTIVE (Threshold: 30 concurrent / node)</span>
+          </div>
+          <p class="autoscale-desc">When concurrent in-flight load exceeds capacity, the cluster dynamically scales out to <b>Server-4</b> &amp; <b>Server-5</b> and routes traffic across all active nodes.</p>
+          <div class="preset-row">
+            <button type="button" class="preset-pill" id="preset-normal" title="Test normal 3-node distribution">3 Nodes (100 req · 20 concurrency)</button>
+            <button type="button" class="preset-pill autoscale-pill" id="preset-autoscale" title="Trigger autoscaling to 4+ nodes">⚡ Autoscale Burst (300 req · 100 concurrency)</button>
+            <button type="button" class="preset-pill autoscale-pill" id="preset-high" title="Trigger autoscaling to 5+ nodes">🚀 Max Scale (600 req · 150 concurrency)</button>
+          </div>
+        </div>
+
         <button id="generate-button" class="generate-button"><span class="generate-icon">▶</span><span class="generate-text">Launch request burst</span><span class="generate-arrow">↗</span></button><div id="traffic-result" class="traffic-result" aria-live="polite"></div>
       </article>
     </section>
@@ -77,6 +90,6 @@
     <footer class="page-footer"><span>Pulse <b>·</b> Intelligent Network Traffic Load Balancer</span><span>Built for Computer Networks PBL <span class="footer-heart">✳</span></span></footer>
   </main>
   <div class="toast" id="toast" role="status"></div>
-  <script src="dashboard.js"></script>
+  <script src="dashboard.js?v=6"></script>
 </body>
 </html>

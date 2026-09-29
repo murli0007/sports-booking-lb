@@ -1,55 +1,532 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101a3a">
-  <title>SportX · Book your game time</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a3a">
+  <title>SportX · Multi-Sport Arena & Stadium Seat Booking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=5">
+  <style>
+    /* Critical Booking & Stadium Styles Guaranteed to Render */
+    .sports-nav-strip { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0 16px; margin: 18px 0 24px; }
+    .sport-chip-btn { display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 10px; border: 1.5px solid #dbe3ed; background: #ffffff; color: #1e293b; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .sport-chip-btn:hover { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; transform: translateY(-1px); }
+    .sport-chip-btn.active { border-color: #2563eb !important; background: #2563eb !important; color: #ffffff !important; box-shadow: 0 4px 14px rgba(37,99,235,0.3) !important; }
+    .sport-chip-btn span { font-size: 18px; }
+    .booking-date-name-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; margin-bottom: 20px; }
+    .booking-field-col { display: flex; flex-direction: column; }
+    .booking-step-label { display: block; font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; color: #475569; margin-bottom: 10px; }
+    .field-hint-text { font-size: 11px; color: #64748b; margin: 7px 0 0; line-height: 1.4; }
+    .quick-dates { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .quick-date-btn { padding: 7px 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.18s ease; }
+    .quick-date-btn:hover { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+    .quick-date-btn.active { background: #dbeafe !important; border-color: #2563eb !important; color: #1e40af !important; box-shadow: 0 1px 3px rgba(37,99,235,0.2); }
+    .date-input-wrap { display: flex; align-items: center; gap: 10px; height: 46px; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0 14px; background: #ffffff; }
+    .date-input-wrap:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    .date-icon { font-size: 16px; opacity: 0.85; }
+    .date-input-wrap input { border: none; outline: none; width: 100%; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #1e293b; background: transparent; }
+    .name-input { height: 46px; width: 100%; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0 14px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #1e293b; background: #ffffff; outline: none; box-sizing: border-box; }
+    .name-input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    .intervals-step-wrap { margin-top: 24px; }
+    .slots-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .available-badge { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 700; color: #1d4ed8; background: #eff6ff; padding: 4px 10px; border-radius: 6px; border: 1px solid #bfdbfe; }
+    .intervals-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .interval-btn { border: 1.5px solid #e2e8f0; border-radius: 10px; background: #ffffff; padding: 12px 14px; text-align: left; cursor: pointer; transition: all 0.18s ease; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .interval-btn:hover:not(.full) { border-color: #2563eb; background: #f8faff; transform: translateY(-1px); }
+    .interval-btn.active { border-color: #2563eb !important; background: #eff6ff !important; box-shadow: 0 0 0 2px #2563eb !important; }
+    .interval-btn.full { opacity: 0.6; background: #f8fafc; border-style: dashed; cursor: not-allowed; }
+    .interval-time { font-family: 'DM Mono', monospace; font-weight: 700; font-size: 13px; color: #0f172a; display: block; }
+    .interval-badge { font-size: 11px; font-weight: 600; display: inline-block; padding: 2px 7px; border-radius: 4px; background: #dcfce7; color: #166534; }
+    .interval-btn.full .interval-badge { background: #fee2e2; color: #b91c1c; }
+    .stadium-wrapper { background: #0b132b; border-radius: 16px; padding: 28px 24px; color: #ffffff; margin: 24px 0 18px; box-shadow: inset 0 2px 30px rgba(0,0,0,0.6), 0 15px 40px rgba(11,19,43,0.18); border: 1px solid #1e293b; }
+    .court-stage { position: relative; background: linear-gradient(180deg, #059669 0%, #047857 100%); border: 2px solid #34d399; border-radius: 10px; padding: 16px; text-align: center; font-weight: 800; letter-spacing: 2px; font-size: 13px; color: #ffffff; box-shadow: 0 0 25px rgba(16,185,129,0.35); margin-bottom: 28px; }
+    .seat-legend-bar { display: flex; justify-content: center; gap: 28px; margin-bottom: 24px; font-size: 13px; font-weight: 500; color: #cbd5e1; }
+    .seat-legend-item { display: flex; align-items: center; gap: 8px; }
+    .seat-dot { width: 16px; height: 16px; border-radius: 4px; display: inline-block; }
+    .seat-dot.avail { background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.6); }
+    .seat-dot.sel { background: #2563eb; box-shadow: 0 0 8px rgba(37,99,235,0.7); }
+    .seat-dot.occ { background: #ef4444; opacity: 0.75; }
+    .tier-section { margin-bottom: 20px; }
+    .tier-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-family: 'DM Mono', monospace; font-weight: 600; color: #94a3b8; margin-bottom: 10px; padding: 0 4px; }
+    .tier-price { color: #38bdf8; font-weight: 700; }
+    .seat-grid-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 10px; }
+    .seat-cell { position: relative; min-height: 48px; border-radius: 8px; border: none; cursor: pointer; font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; transition: all 0.15s ease; }
+    .seat-cell.avail { background: #1e293b; border: 1.5px solid #334155; color: #f1f5f9; }
+    .seat-cell.avail:hover { background: #10b981; color: #ffffff; border-color: #34d399; transform: scale(1.1); box-shadow: 0 0 16px rgba(16,185,129,0.7); z-index: 2; }
+    .seat-cell.selected { background: #2563eb !important; color: #ffffff !important; border: 1.5px solid #60a5fa !important; box-shadow: 0 0 18px rgba(37,99,235,0.7) !important; transform: scale(1.08); z-index: 3; }
+    .seat-cell.booked { background: #271216 !important; border: 1.5px solid #451a21 !important; color: #7f3b46 !important; cursor: not-allowed; opacity: 0.8; }
+    .seat-cell .seat-id { font-size: 12px; line-height: 1; font-weight: 700; }
+    .seat-cell .seat-cat { font-size: 9px; font-weight: 600; opacity: 0.9; }
+    .selection-bar { display: flex; justify-content: space-between; align-items: center; background: #162033; border: 1px solid #334155; border-radius: 12px; padding: 16px 20px; margin-top: 20px; gap: 16px; }
+    .selection-info-header { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+    .selection-info b { color: #ffffff; font-size: 14px; font-weight: 700; }
+    .selection-info small { color: #94a3b8; font-size: 12px; }
+    .clear-selection-button { background: #ef4444; color: #ffffff; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.15s; display: inline-flex; align-items: center; }
+    .clear-selection-button:hover { background: #dc2626; }
+    .selection-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .sel-chip { background: #2563eb; color: #ffffff; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-family: 'DM Mono', monospace; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s; }
+    .sel-chip:hover { background: #dc2626; }
+    .chip-remove { font-size: 10px; opacity: 0.85; }
+    .selection-total { text-align: right; flex-shrink: 0; }
+    .selection-total strong { color: #38bdf8; font-size: 24px; font-weight: 800; display: block; font-family: 'DM Mono', monospace; }
+    .selection-total span { color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .confirm-booking { width: 100%; height: 52px; margin-top: 14px; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; border: none; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-weight: 700; font-size: 15px; cursor: pointer; box-shadow: 0 4px 16px rgba(37,99,235,0.3); transition: all 0.2s ease; }
+    .confirm-booking:hover:not(:disabled) { background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(37,99,235,0.4); }
+    .confirm-booking:disabled { background: #cbd5e1 !important; color: #94a3b8 !important; cursor: not-allowed; box-shadow: none; transform: none; }
+    .btn-arrow { font-size: 18px; font-weight: 700; }
+    @media (max-width: 768px) {
+      .booking-date-name-grid { grid-template-columns: 1fr; gap: 16px; }
+      .intervals-grid { grid-template-columns: repeat(2, 1fr); }
+      .seat-grid-row { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+      .selection-bar { flex-direction: column; align-items: stretch; text-align: center; }
+      .selection-total { text-align: center; margin-top: 10px; }
+    }
+  </style>
 </head>
 <body class="sportx-page">
-  <nav class="sportx-nav"><a class="sportx-brand" href="/"><span>🏟️</span> SportX</a><div class="sportx-nav-links"><a href="#venues">Venues</a><a href="#how-it-works">How it works</a><a class="ops-link" href="/dashboard.html">Load balancer dashboard <span>↗</span></a></div><button id="mobile-menu" class="mobile-menu" aria-label="Open menu">☰</button></nav>
+  <nav class="sportx-nav">
+    <a class="sportx-brand" href="/"><span>🏟️</span> SportX</a>
+    <div class="sportx-nav-links">
+      <a href="#venues">Sports Venues</a>
+      <a href="#booking">Seat Booking</a>
+      <a href="#how-it-works">How It Works</a>
+      <a class="ops-link" href="/dashboard.html">Network Dashboard <span>↗</span></a>
+    </div>
+    <button id="mobile-menu" class="mobile-menu" aria-label="Open menu">☰</button>
+  </nav>
 
   <main>
     <section class="sport-hero">
-      <div class="hero-sheen"></div><div class="sport-hero-inner">
-        <div class="hero-copy"><div class="hero-kicker"><span></span> SPORTS VENUE BOOKING · POWERED BY NETWORK LOAD BALANCING</div>
-          <h1>Your next game<br>starts <em>here.</em></h1>
-          <p>Find your field. Pick your time. Get straight to the game. Our booking network routes every request to a healthy server, even when everyone books at once.</p>
-          <div class="hero-actions"><a class="primary-cta" href="#venues">Explore venues <span>↓</span></a><a class="secondary-cta" href="#how-it-works"><span class="play-icon">▶</span> See how it works</a></div>
-          <div class="hero-proof"><div class="proof-avatars"><i>🏏</i><i>⚽</i><i>🎾</i></div><div><strong id="hero-request-count">—</strong><span> bookings routed through the network</span></div></div>
+      <div class="hero-sheen"></div>
+      <div class="sport-hero-inner">
+        <div class="hero-copy">
+          <div class="hero-kicker">
+            <span></span> COMPUTER NETWORKS PBL · MULTI-SPORT LOAD BALANCER
+          </div>
+          <h1>Multi-Sport Booking.<br><em>Evenly Distributed.</em></h1>
+          <p>Book tickets and seats across Cricket, Football, Tennis, Basketball, and Badminton. Every seat reservation is intelligently balanced across active cluster nodes with instant failover.</p>
+          <div class="hero-actions">
+            <a class="primary-cta" href="#booking">Reserve Seats Now <span>↓</span></a>
+            <a class="secondary-cta" href="/dashboard.html"><span class="play-icon">▶</span> Live Operations Hub</a>
+          </div>
+          <div class="hero-proof">
+            <div class="proof-avatars"><i>🏏</i><i>⚽</i><i>🎾</i><i>🏀</i><i>🏸</i></div>
+            <div><strong id="hero-request-count">—</strong><span> requests routed through cluster</span></div>
+          </div>
         </div>
-        <div class="hero-status-card"><div class="hero-status-head"><span class="hero-status-dot"></span> BOOKING NETWORK <span id="hero-network-state">CONNECTING</span></div><div class="hero-status-title">Your booking is in good hands.</div><div class="hero-server-stack"><div><span class="mini-server-icon">01</span><span><b>Booking server 01</b><small>Round robin · 8081</small></span><i id="hero-health-1"></i></div><div><span class="mini-server-icon">02</span><span><b>Booking server 02</b><small>Round robin · 8082</small></span><i id="hero-health-2"></i></div><div><span class="mini-server-icon">03</span><span><b>Booking server 03</b><small>Round robin · 8083</small></span><i id="hero-health-3"></i></div></div><a href="/dashboard.html" class="status-card-link">View live network activity <span>↗</span></a></div>
+
+        <div class="hero-status-card">
+          <div class="hero-status-head">
+            <span class="hero-status-dot"></span> CLUSTER NODES <span id="hero-network-state">EVALUATING</span>
+          </div>
+          <div class="hero-status-title">High-Availability Booking Cluster</div>
+          <div class="hero-server-stack">
+            <div>
+              <span class="mini-server-icon">01</span>
+              <span><b>Backend Node 01</b><small>Port 8081 · Active</small></span>
+              <i id="hero-health-1"></i>
+            </div>
+            <div>
+              <span class="mini-server-icon">02</span>
+              <span><b>Backend Node 02</b><small>Port 8082 · Active</small></span>
+              <i id="hero-health-2"></i>
+            </div>
+            <div>
+              <span class="mini-server-icon">03</span>
+              <span><b>Backend Node 03</b><small>Port 8083 · Active</small></span>
+              <i id="hero-health-3"></i>
+            </div>
+          </div>
+          <a href="/dashboard.html" class="status-card-link">Open Network Dashboard <span>↗</span></a>
+        </div>
       </div>
-      <a href="#venues" class="scroll-cue"><span></span> SCROLL TO FIND YOUR FIELD</a>
+      <a href="#venues" class="scroll-cue"><span></span> EXPLORE SPORTS &amp; SEATS</a>
     </section>
 
-    <section class="venue-section" id="venues"><div class="section-topline"><span>01 / FIND YOUR VENUE</span><span>CHOOSE A SPORT. PICK A TIME. PLAY.</span></div>
-      <div class="venue-heading"><div><h2>Make room<br>for <em>game time.</em></h2><p>Quality fields, easy booking, and your next match just a few clicks away.</p></div><div class="venue-live"><span class="pulse-dot"></span><span id="venue-live-text">Checking venue availability</span></div></div>
+    <!-- SPORTS & VENUES SECTION -->
+    <section class="venue-section" id="venues">
+      <div class="section-topline">
+        <span>01 / SELECT SPORT CATEGORY</span>
+        <span>ALL MAJOR SPORTS · LIVE AVAILABILITY</span>
+      </div>
+      <div class="venue-heading">
+        <div>
+          <h2>Choose your sport.<br><em>Pick your seats.</em></h2>
+          <p>Select a sport to load available time intervals and interactive arena seating.</p>
+        </div>
+        <div class="venue-live">
+          <span class="pulse-dot"></span>
+          <span id="venue-live-text">Connecting to cluster</span>
+        </div>
+      </div>
+
       <div class="venue-grid">
-        <article class="venue-card"><div class="venue-photo cricket-photo"><span class="venue-tag">CRICKET</span><span class="venue-price">FROM ₹1,200<span> / HOUR</span></span><span class="photo-number">01</span></div><div class="venue-info"><div class="venue-title-row"><div><h3>Arun Jaitley Stadium</h3><p>Feroz Shah Kotla Grounds <span>·</span> New Delhi</p></div><span class="venue-rating">★ 4.9</span></div><div class="venue-meta"><span>◷ 6 time slots daily</span><span>♧ Turf · Floodlights</span></div><button class="venue-book-button" data-venue="arun-jaitley">Choose a time <span>↗</span></button></div></article>
-        <article class="venue-card"><div class="venue-photo football-photo"><span class="venue-tag">FOOTBALL</span><span class="venue-price">FROM ₹900<span> / HOUR</span></span><span class="photo-number">02</span></div><div class="venue-info"><div class="venue-title-row"><div><h3>City Football Arena</h3><p>Andheri Sports District <span>·</span> Mumbai</p></div><span class="venue-rating">★ 4.8</span></div><div class="venue-meta"><span>◷ 6 time slots daily</span><span>♧ 5-a-side · 7-a-side</span></div><button class="venue-book-button" data-venue="city-arena">Choose a time <span>↗</span></button></div></article>
-        <article class="venue-card"><div class="venue-photo multi-photo"><span class="venue-tag">MULTI-SPORT</span><span class="venue-price">FROM ₹700<span> / HOUR</span></span><span class="photo-number">03</span></div><div class="venue-info"><div class="venue-title-row"><div><h3>Riverside Sports Complex</h3><p>Whitefield Athletic Park <span>·</span> Bengaluru</p></div><span class="venue-rating">★ 4.7</span></div><div class="venue-meta"><span>◷ 6 time slots daily</span><span>♧ Football · Tennis · More</span></div><button class="venue-book-button" data-venue="riverside-complex">Choose a time <span>↗</span></button></div></article>
+        <!-- CRICKET -->
+        <article class="venue-card">
+          <div class="venue-photo cricket-photo">
+            <span class="venue-tag">🏏 CRICKET</span>
+            <span class="venue-price">FROM ₹400<span> / SEAT</span></span>
+            <span class="photo-number">01</span>
+          </div>
+          <div class="venue-info">
+            <div class="venue-title-row">
+              <div>
+                <h3>Arun Jaitley Stadium</h3>
+                <p>Feroz Shah Kotla Grounds <span>·</span> New Delhi</p>
+              </div>
+              <span class="venue-rating">★ 4.9</span>
+            </div>
+            <div class="venue-meta">
+              <span>◷ 6 Time Intervals</span>
+              <span>♧ 40 Seats / Interval</span>
+            </div>
+            <button class="venue-book-button" data-sport="cricket">Book Cricket Seats <span>↗</span></button>
+          </div>
+        </article>
+
+        <!-- FOOTBALL -->
+        <article class="venue-card">
+          <div class="venue-photo football-photo">
+            <span class="venue-tag">⚽ FOOTBALL</span>
+            <span class="venue-price">FROM ₹400<span> / SEAT</span></span>
+            <span class="photo-number">02</span>
+          </div>
+          <div class="venue-info">
+            <div class="venue-title-row">
+              <div>
+                <h3>City Football Arena</h3>
+                <p>Andheri Sports Complex <span>·</span> Mumbai</p>
+              </div>
+              <span class="venue-rating">★ 4.8</span>
+            </div>
+            <div class="venue-meta">
+              <span>◷ 6 Time Intervals</span>
+              <span>♧ 40 Seats / Interval</span>
+            </div>
+            <button class="venue-book-button" data-sport="football">Book Football Seats <span>↗</span></button>
+          </div>
+        </article>
+
+        <!-- TENNIS -->
+        <article class="venue-card">
+          <div class="venue-photo multi-photo">
+            <span class="venue-tag">🎾 TENNIS</span>
+            <span class="venue-price">FROM ₹400<span> / SEAT</span></span>
+            <span class="photo-number">03</span>
+          </div>
+          <div class="venue-info">
+            <div class="venue-title-row">
+              <div>
+                <h3>Grand Tennis Arena</h3>
+                <p>Whitefield Tennis Club <span>·</span> Bengaluru</p>
+              </div>
+              <span class="venue-rating">★ 4.8</span>
+            </div>
+            <div class="venue-meta">
+              <span>◷ 6 Time Intervals</span>
+              <span>♧ Courtside &amp; Tiers</span>
+            </div>
+            <button class="venue-book-button" data-sport="tennis">Book Tennis Seats <span>↗</span></button>
+          </div>
+        </article>
+
+        <!-- BASKETBALL -->
+        <article class="venue-card">
+          <div class="venue-photo" style="background-image:url('https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=900&q=80');">
+            <span class="venue-tag">🏀 BASKETBALL</span>
+            <span class="venue-price">FROM ₹400<span> / SEAT</span></span>
+            <span class="photo-number">04</span>
+          </div>
+          <div class="venue-info">
+            <div class="venue-title-row">
+              <div>
+                <h3>Indoor Basketball Arena</h3>
+                <p>Gachibowli Stadium Hub <span>·</span> Hyderabad</p>
+              </div>
+              <span class="venue-rating">★ 4.7</span>
+            </div>
+            <div class="venue-meta">
+              <span>◷ 6 Time Intervals</span>
+              <span>♧ Hardwood &amp; Floor Seats</span>
+            </div>
+            <button class="venue-book-button" data-sport="basketball">Book Basketball Seats <span>↗</span></button>
+          </div>
+        </article>
+
+        <!-- BADMINTON -->
+        <article class="venue-card">
+          <div class="venue-photo" style="background-image:url('https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=900&q=80');">
+            <span class="venue-tag">🏸 BADMINTON</span>
+            <span class="venue-price">FROM ₹400<span> / SEAT</span></span>
+            <span class="photo-number">05</span>
+          </div>
+          <div class="venue-info">
+            <div class="venue-title-row">
+              <div>
+                <h3>Smash Badminton Complex</h3>
+                <p>Balewadi Sports Zone <span>·</span> Pune</p>
+              </div>
+              <span class="venue-rating">★ 4.9</span>
+            </div>
+            <div class="venue-meta">
+              <span>◷ 6 Time Intervals</span>
+              <span>♧ Courtside Gallery</span>
+            </div>
+            <button class="venue-book-button" data-sport="badminton">Book Badminton Seats <span>↗</span></button>
+          </div>
+        </article>
       </div>
     </section>
 
-    <section class="booking-section-new" id="booking"><div class="booking-wrap"><div class="booking-intro"><div class="section-topline"><span>02 / RESERVE YOUR SLOT</span><span>LIVE AVAILABILITY</span></div><h2>Lock in your<br><em>game time.</em></h2><p>Choose a date and an open session. We’ll take care of the booking request from there.</p><div class="booking-trust"><span>✓</span> Slots are held only after the server confirms your booking.</div><div class="booking-route-card"><div class="route-card-icon">⇢</div><div><b>Protected by intelligent routing</b><p>Your reservation is routed through the load balancer. If a server is busy or unavailable, the request is sent to a healthy node.</p><a href="/dashboard.html">See the live dashboard ↗</a></div></div></div>
-      <div class="booking-form-card"><div class="booking-form-head"><div><span class="form-eyebrow">SPORTX RESERVATION</span><h3>Choose your session</h3></div><span class="secure-label"><i></i> SECURE CHECKOUT</span></div>
-        <label for="venue-select">SPORTS VENUE</label><select id="venue-select"><option value="">Select a venue</option><option value="arun-jaitley">Arun Jaitley Stadium · New Delhi</option><option value="city-arena">City Football Arena · Mumbai</option><option value="riverside-complex">Riverside Sports Complex · Bengaluru</option></select>
-        <label for="booking-date">DATE</label><div class="date-input-wrap"><span>▦</span><input id="booking-date" type="date"></div>
-        <div class="slots-label"><label>AVAILABLE START TIMES</label><span id="slot-count">Choose a venue and date</span></div><div class="time-slots" id="time-slots"><div class="slot-placeholder">Pick a venue and date to see live availability.</div></div>
-        <label for="customer-name">YOUR NAME</label><input id="customer-name" class="name-input" type="text" autocomplete="name" maxlength="60" placeholder="How should we address you?">
-        <button id="confirm-booking" class="confirm-booking" disabled><span>Confirm booking</span><b>→</b></button><p class="form-footnote">No payment required for this project demo.</p><div class="booking-message" id="booking-message" aria-live="polite"></div>
-      </div>
-    </div></section>
+    <!-- INTERACTIVE SEAT & INTERVAL BOOKING SECTION -->
+    <section class="booking-section-new" id="booking">
+      <div class="booking-wrap" style="grid-template-columns:1fr;max-width:960px;">
+        <div class="booking-form-card" style="box-shadow:0 20px 60px rgba(15,23,42,0.12);">
+          <div class="booking-form-head">
+            <div>
+              <span class="form-eyebrow">STEP 1 &nbsp;·&nbsp; SELECT SPORT &amp; ARENA</span>
+              <h3 id="selected-venue-title">🏏 Arun Jaitley Cricket Stadium · New Delhi</h3>
+            </div>
+            <span class="secure-label"><i></i> INTELLIGENT LOAD BALANCER</span>
+          </div>
 
-    <section class="how-section" id="how-it-works"><div class="section-topline"><span>03 / BEHIND YOUR BOOKING</span><span>BUILT FOR BUSY GAME DAYS</span></div><div class="how-heading"><h2>One click. Three servers.<br><em>Reliable routing.</em></h2><p>When lots of players show up at once, our load balancer keeps the booking line moving.</p></div>
-      <div class="flow-steps"><div class="flow-step"><span class="flow-index">01</span><div class="flow-icon">♙</div><h3>You pick a slot</h3><p>Players select a venue, date, and open time.</p></div><span class="flow-connector">······→</span><div class="flow-step"><span class="flow-index">02</span><div class="flow-icon flow-balancer">⇄</div><h3>Balancer checks health</h3><p>Each request goes to the next healthy server.</p></div><span class="flow-connector">······→</span><div class="flow-step"><span class="flow-index">03</span><div class="flow-icon">✓</div><h3>Booking is confirmed</h3><p>The slot is reserved once; the page shows which server handled it.</p></div></div>
-      <div class="demo-callout"><div><span class="demo-callout-kicker">WANT TO SEE THE TRAFFIC MOVE?</span><h3>Watch the load balancer work in real time.</h3><p>See request counts, server health, response times, and traffic distribution as people book.</p></div><a href="/dashboard.html">Open network dashboard <span>↗</span></a></div>
+          <!-- Sports Chip Navigation -->
+          <div class="sports-nav-strip">
+            <button type="button" class="sport-chip-btn active" data-sport="cricket"><span>🏏</span> Cricket</button>
+            <button type="button" class="sport-chip-btn" data-sport="football"><span>⚽</span> Football</button>
+            <button type="button" class="sport-chip-btn" data-sport="tennis"><span>🎾</span> Tennis</button>
+            <button type="button" class="sport-chip-btn" data-sport="basketball"><span>🏀</span> Basketball</button>
+            <button type="button" class="sport-chip-btn" data-sport="badminton"><span>🏸</span> Badminton</button>
+          </div>
+
+          <div class="booking-date-name-grid">
+            <div class="booking-field-col">
+              <label class="booking-step-label" for="booking-date">STEP 2 &nbsp;·&nbsp; CHOOSE DATE</label>
+              <div class="quick-dates">
+                <button type="button" class="quick-date-btn active" data-offset="0">Today</button>
+                <button type="button" class="quick-date-btn" data-offset="1">Tomorrow</button>
+                <button type="button" class="quick-date-btn" data-offset="2">In 2 Days</button>
+                <button type="button" class="quick-date-btn" data-offset="weekend">Weekend</button>
+              </div>
+              <div class="date-input-wrap">
+                <span class="date-icon">📅</span>
+                <input id="booking-date" type="date" value="2026-09-29">
+              </div>
+            </div>
+
+            <div class="booking-field-col">
+              <label class="booking-step-label" for="customer-name">STEP 3 &nbsp;·&nbsp; ATTENDEE / BOOKING NAME</label>
+              <input id="customer-name" class="name-input" type="text" autocomplete="name" maxlength="60" placeholder="Enter attendee / booking name" value="Murli Gaurav">
+              <p class="field-hint-text">Tickets and cluster booking receipts will be issued under this name.</p>
+            </div>
+          </div>
+
+          <!-- Time Intervals -->
+          <div class="intervals-step-wrap">
+            <div class="slots-label">
+              <label class="booking-step-label">STEP 4 &nbsp;·&nbsp; SELECT TIME INTERVAL</label>
+              <span id="available-seats-count" class="available-badge">38 of 40 seats free</span>
+            </div>
+            <div class="intervals-grid" id="time-intervals-container">
+              <button type="button" class="interval-btn active" data-time="07:00 - 09:00">
+                <span class="interval-time">07:00 - 09:00</span>
+                <span class="interval-badge">38 seats open</span>
+              </button>
+              <button type="button" class="interval-btn" data-time="09:30 - 11:30">
+                <span class="interval-time">09:30 - 11:30</span>
+                <span class="interval-badge">40 seats open</span>
+              </button>
+              <button type="button" class="interval-btn" data-time="12:00 - 14:00">
+                <span class="interval-time">12:00 - 14:00</span>
+                <span class="interval-badge">40 seats open</span>
+              </button>
+              <button type="button" class="interval-btn" data-time="15:00 - 17:00">
+                <span class="interval-time">15:00 - 17:00</span>
+                <span class="interval-badge">40 seats open</span>
+              </button>
+              <button type="button" class="interval-btn" data-time="17:30 - 19:30">
+                <span class="interval-time">17:30 - 19:30</span>
+                <span class="interval-badge">40 seats open</span>
+              </button>
+              <button type="button" class="interval-btn" data-time="20:00 - 22:00">
+                <span class="interval-time">20:00 - 22:00</span>
+                <span class="interval-badge">40 seats open</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Stadium Seat Map -->
+          <div class="stadium-wrapper">
+            <div class="court-stage" id="court-stage-label">
+              🏏 CRICKET PITCH &amp; 22-YARD STRIP
+            </div>
+
+            <div class="seat-legend-bar">
+              <div class="seat-legend-item"><span class="seat-dot avail"></span> Available (Click to pick)</div>
+              <div class="seat-legend-item"><span class="seat-dot sel"></span> Selected</div>
+              <div class="seat-legend-item"><span class="seat-dot occ"></span> Reserved</div>
+            </div>
+
+            <!-- Tiers Grid (Rows A, B, C, D) -->
+            <div id="stadium-seat-grid">
+              <!-- Tier A (VIP Box ₹1,200) -->
+              <div class="tier-section">
+                <div class="tier-header"><span>🌟 VIP Box (₹1,200)</span><span class="tier-price">₹1200 / seat</span></div>
+                <div class="seat-grid-row">
+                  <button type="button" data-seat-id="A1" class="seat-cell selected" title="A1 - VIP Box (₹1200)"><span class="seat-id">A1</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A2" class="seat-cell selected" title="A2 - VIP Box (₹1200)"><span class="seat-id">A2</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A3" class="seat-cell avail" title="A3 - VIP Box (₹1200)"><span class="seat-id">A3</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A4" class="seat-cell avail" title="A4 - VIP Box (₹1200)"><span class="seat-id">A4</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A5" class="seat-cell avail" title="A5 - VIP Box (₹1200)"><span class="seat-id">A5</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A6" class="seat-cell avail" title="A6 - VIP Box (₹1200)"><span class="seat-id">A6</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A7" class="seat-cell avail" title="A7 - VIP Box (₹1200)"><span class="seat-id">A7</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A8" class="seat-cell avail" title="A8 - VIP Box (₹1200)"><span class="seat-id">A8</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A9" class="seat-cell avail" title="A9 - VIP Box (₹1200)"><span class="seat-id">A9</span><span class="seat-cat">₹1200</span></button>
+                  <button type="button" data-seat-id="A10" class="seat-cell avail" title="A10 - VIP Box (₹1200)"><span class="seat-id">A10</span><span class="seat-cat">₹1200</span></button>
+                </div>
+              </div>
+              <!-- Tier B (Premium Tier ₹800) -->
+              <div class="tier-section">
+                <div class="tier-header"><span>🥇 Premium Stand (₹800)</span><span class="tier-price">₹800 / seat</span></div>
+                <div class="seat-grid-row">
+                  <button type="button" data-seat-id="B1" class="seat-cell avail" title="B1 - Premium Stand (₹800)"><span class="seat-id">B1</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B2" class="seat-cell avail" title="B2 - Premium Stand (₹800)"><span class="seat-id">B2</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B3" class="seat-cell avail" title="B3 - Premium Stand (₹800)"><span class="seat-id">B3</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B4" class="seat-cell avail" title="B4 - Premium Stand (₹800)"><span class="seat-id">B4</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B5" class="seat-cell avail" title="B5 - Premium Stand (₹800)"><span class="seat-id">B5</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B6" class="seat-cell avail" title="B6 - Premium Stand (₹800)"><span class="seat-id">B6</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B7" class="seat-cell avail" title="B7 - Premium Stand (₹800)"><span class="seat-id">B7</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B8" class="seat-cell avail" title="B8 - Premium Stand (₹800)"><span class="seat-id">B8</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B9" class="seat-cell avail" title="B9 - Premium Stand (₹800)"><span class="seat-id">B9</span><span class="seat-cat">₹800</span></button>
+                  <button type="button" data-seat-id="B10" class="seat-cell avail" title="B10 - Premium Stand (₹800)"><span class="seat-id">B10</span><span class="seat-cat">₹800</span></button>
+                </div>
+              </div>
+              <!-- Tier C (Club Stand ₹600) -->
+              <div class="tier-section">
+                <div class="tier-header"><span>🥈 Club Tier (₹600)</span><span class="tier-price">₹600 / seat</span></div>
+                <div class="seat-grid-row">
+                  <button type="button" data-seat-id="C1" class="seat-cell avail" title="C1 - Club Tier (₹600)"><span class="seat-id">C1</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C2" class="seat-cell avail" title="C2 - Club Tier (₹600)"><span class="seat-id">C2</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C3" class="seat-cell avail" title="C3 - Club Tier (₹600)"><span class="seat-id">C3</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C4" class="seat-cell avail" title="C4 - Club Tier (₹600)"><span class="seat-id">C4</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C5" class="seat-cell avail" title="C5 - Club Tier (₹600)"><span class="seat-id">C5</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C6" class="seat-cell avail" title="C6 - Club Tier (₹600)"><span class="seat-id">C6</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C7" class="seat-cell avail" title="C7 - Club Tier (₹600)"><span class="seat-id">C7</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C8" class="seat-cell avail" title="C8 - Club Tier (₹600)"><span class="seat-id">C8</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C9" class="seat-cell avail" title="C9 - Club Tier (₹600)"><span class="seat-id">C9</span><span class="seat-cat">₹600</span></button>
+                  <button type="button" data-seat-id="C10" class="seat-cell avail" title="C10 - Club Tier (₹600)"><span class="seat-id">C10</span><span class="seat-cat">₹600</span></button>
+                </div>
+              </div>
+              <!-- Tier D (General Admission ₹400) -->
+              <div class="tier-section">
+                <div class="tier-header"><span>🎟️ Standard Stand (₹400)</span><span class="tier-price">₹400 / seat</span></div>
+                <div class="seat-grid-row">
+                  <button type="button" data-seat-id="D1" class="seat-cell avail" title="D1 - Standard Stand (₹400)"><span class="seat-id">D1</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D2" class="seat-cell avail" title="D2 - Standard Stand (₹400)"><span class="seat-id">D2</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D3" class="seat-cell avail" title="D3 - Standard Stand (₹400)"><span class="seat-id">D3</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D4" class="seat-cell avail" title="D4 - Standard Stand (₹400)"><span class="seat-id">D4</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D5" class="seat-cell avail" title="D5 - Standard Stand (₹400)"><span class="seat-id">D5</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D6" class="seat-cell avail" title="D6 - Standard Stand (₹400)"><span class="seat-id">D6</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D7" class="seat-cell avail" title="D7 - Standard Stand (₹400)"><span class="seat-id">D7</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D8" class="seat-cell avail" title="D8 - Standard Stand (₹400)"><span class="seat-id">D8</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D9" class="seat-cell avail" title="D9 - Standard Stand (₹400)"><span class="seat-id">D9</span><span class="seat-cat">₹400</span></button>
+                  <button type="button" data-seat-id="D10" class="seat-cell avail" title="D10 - Standard Stand (₹400)"><span class="seat-id">D10</span><span class="seat-cat">₹400</span></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Selection Bar -->
+            <div class="selection-bar">
+              <div class="selection-info">
+                <div class="selection-info-header">
+                  <b id="selection-seat-count">2 seats chosen (A1, A2)</b>
+                  <button type="button" id="clear-selection-btn" class="clear-selection-button" style="display:inline-flex;">Clear Selection ✕</button>
+                </div>
+                <small id="selection-guide-text">Seats ready for checkout. Click any chip or seat to remove.</small>
+                <div class="selection-chips" id="selection-chips">
+                  <button type="button" class="sel-chip" data-seat-id="A1">A1 <span class="chip-remove">✕</span></button>
+                  <button type="button" class="sel-chip" data-seat-id="A2">A2 <span class="chip-remove">✕</span></button>
+                </div>
+              </div>
+              <div class="selection-total">
+                <strong id="selection-total-amount">₹2,400</strong>
+                <span>total cost</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Confirm Booking Button -->
+          <button id="confirm-booking-btn" class="confirm-booking">
+            <span class="btn-label">Confirm Booking</span>
+            <b class="btn-arrow">→</b>
+          </button>
+
+          <!-- Result & Load Balancer Telemetry Card -->
+          <div id="booking-result-card" style="display:none;margin-top:16px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW LOAD BALANCING WORKS SECTION -->
+    <section class="how-section" id="how-it-works">
+      <div class="section-topline">
+        <span>03 / NETWORK LOAD BALANCING ARCHITECTURE</span>
+        <span>INTELLIGENT TRAFFIC DISPATCH</span>
+      </div>
+      <div class="how-heading">
+        <h2>High concurrency.<br><em>Zero bottlenecks.</em></h2>
+        <p>How the load balancer distributes concurrent sports bookings across healthy backend instances.</p>
+      </div>
+
+      <div class="flow-steps">
+        <div class="flow-step">
+          <span class="flow-index">01</span>
+          <div class="flow-icon">♙</div>
+          <h3>Player picks seats</h3>
+          <p>Seats are validated atomically so no duplicate bookings can occur.</p>
+        </div>
+        <span class="flow-connector">······→</span>
+        <div class="flow-step">
+          <span class="flow-index">02</span>
+          <div class="flow-icon flow-balancer">⇄</div>
+          <h3>Load Balancer Routes</h3>
+          <p>Routes using Round Robin, Least Connections, or Weighted distribution with instant failover.</p>
+        </div>
+        <span class="flow-connector">······→</span>
+        <div class="flow-step">
+          <span class="flow-index">03</span>
+          <div class="flow-icon">✓</div>
+          <h3>Node Execution</h3>
+          <p>The backend node books the seat and returns response time, node name, and telemetry.</p>
+        </div>
+      </div>
+
+      <div class="demo-callout">
+        <div>
+          <span class="demo-callout-kicker">WANT TO SEE LIVE TRAFFIC DISTRIBUTION?</span>
+          <h3>Inspect the cluster telemetry in real-time.</h3>
+          <p>Monitor RPS graphs, active connections, node health checks, and algorithm toggles.</p>
+        </div>
+        <a href="/dashboard.html">Open Network Operations Dashboard <span>↗</span></a>
+      </div>
     </section>
   </main>
-  <footer class="sportx-footer"><a class="sportx-brand" href="/"><span>🏟️</span> SportX</a><p>Good games start with good infrastructure.</p><div><a href="#venues">Venues</a><a href="/dashboard.html">Network dashboard</a></div><small>COMPUTER NETWORKS PBL · INTELLIGENT TRAFFIC LOAD BALANCER</small></footer>
+
+  <footer class="sportx-footer">
+    <a class="sportx-brand" href="/"><span>🏟️</span> SportX</a>
+    <p>Intelligent Network Traffic Load Balancer · Multi-Sport Event Platform</p>
+    <div>
+      <a href="#venues">Sports</a>
+      <a href="#booking">Seat Map</a>
+      <a href="/dashboard.html">Dashboard</a>
+    </div>
+    <small>COMPUTER NETWORKS PBL · RUNNING ON JAVA 21 + SPRING BOOT</small>
+  </footer>
+
   <div class="booking-toast" id="booking-toast" role="status"></div>
-  <script src="booking.js"></script>
+  <script src="booking.js?v=6"></script>
 </body>
 </html>

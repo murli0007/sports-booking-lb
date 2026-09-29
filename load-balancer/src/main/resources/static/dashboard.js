@@ -248,9 +248,16 @@ async function generateTraffic() {
     const data = await api('/api/traffic/generate', { method: 'POST', body: JSON.stringify({ requests, concurrency }) });
     result.className = `traffic-result ${data.failed ? 'error' : 'success'}`;
     const scaling = data.autoScaling;
-    const scaleLabel = scaling?.activeServers ? ` · ${number(scaling.activeServers)} servers online` : '';
+    let scaleLabel = '';
+    if (scaling?.activeServers > 3) {
+      scaleLabel = ` · ⚡ AUTOSCALED to ${number(scaling.activeServers)} nodes (${scaling.addedServers || 0} new)`;
+    } else {
+      scaleLabel = ` · ${number(scaling?.activeServers || 3)} servers online`;
+    }
     result.textContent = `${number(data.succeeded)} succeeded${data.failed ? ` · ${number(data.failed)} failed` : ''} · ${number(data.concurrency)} in flight${scaleLabel} · ${number(data.requestsPerSecond)} req/s · ${number(data.elapsedMs)} ms`;
-    showToast(`Generated ${number(data.succeeded)} routed requests`);
+    showToast(scaling?.activeServers > 3
+      ? `Autoscaled! Generated ${number(data.succeeded)} requests across ${scaling.activeServers} servers`
+      : `Generated ${number(data.succeeded)} routed requests`);
     previousTotal = null;
     await refreshDashboard();
   } catch (error) {
@@ -276,6 +283,24 @@ $('decrease-count').addEventListener('click', () => { $('request-count').value =
 $('increase-count').addEventListener('click', () => { $('request-count').value = Math.min(10000, Number($('request-count').value || 0) + 10); });
 $('decrease-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.max(1, Number($('concurrency-count').value || 1) - 10); });
 $('increase-concurrency').addEventListener('click', () => { $('concurrency-count').value = Math.min(10000, Number($('concurrency-count').value || 0) + 10); });
+
+// Autoscaling test presets
+$('preset-normal')?.addEventListener('click', () => {
+  $('request-count').value = 100;
+  $('concurrency-count').value = 20;
+  showToast('Preset: 100 requests (Normal 3-node distribution)');
+});
+$('preset-autoscale')?.addEventListener('click', () => {
+  $('request-count').value = 300;
+  $('concurrency-count').value = 100;
+  showToast('Preset: 300 requests (Triggers autoscaling to 4+ nodes)');
+});
+$('preset-high')?.addEventListener('click', () => {
+  $('request-count').value = 600;
+  $('concurrency-count').value = 150;
+  showToast('Preset: 600 requests (Triggers autoscaling to 5+ nodes)');
+});
+
 document.querySelectorAll('.side-nav a[href^="#"]').forEach((link) => link.addEventListener('click', () => {
   document.querySelectorAll('.side-nav .nav-item').forEach((item) => item.classList.remove('active'));
   link.classList.add('active');
