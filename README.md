@@ -1,8 +1,8 @@
 # 🌐 Live Site
 
 You can access the live application directly from anywhere (when the local server & tunnel are running):
-* 🏟️ **[Sports Booking Platform](https://route-explaining-diameter-root.trycloudflare.com/booking.html)**
-* 📊 **[Operations & Auto-Scaler Dashboard](https://route-explaining-diameter-root.trycloudflare.com/dashboard.html)**
+* 🏟️ **[Sports Booking Platform](https://conclusion-controllers-accountability-intervals.trycloudflare.com/booking.html)**
+* 📊 **[Operations & Auto-Scaler Dashboard](https://conclusion-controllers-accountability-intervals.trycloudflare.com/dashboard.html)**
 
 --- 
 
