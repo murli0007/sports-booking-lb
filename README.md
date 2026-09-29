@@ -1,8 +1,8 @@
 # 🌐 Live Site
 
 You can access the live application directly from anywhere (if the local server and tunnel are running):
-* **[Sports Booking Platform](https://regional-vitamin-substance-legislation.trycloudflare.com/booking.html)**
-* **[Operations & Auto-Scaler Dashboard](https://regional-vitamin-substance-legislation.trycloudflare.com/dashboard.html)**
+* **[Sports Booking Platform](https://elevator-photo-margarita.ngrok-free.dev/booking.html)**
+* **[Operations & Auto-Scaler Dashboard](https://elevator-photo-margarita.ngrok-free.dev/dashboard.html)**
 
 --- 
 
