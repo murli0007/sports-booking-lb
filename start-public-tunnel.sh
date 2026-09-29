@@ -9,5 +9,5 @@ if [ ! -f "$TOOL_BIN" ]; then
     exit 1
 fi
 
-echo "Starting Cloudflare Public Tunnel for Network Load Balancer (http://localhost:8080)..."
-"$TOOL_BIN" tunnel --url http://localhost:8080
+echo "Starting Cloudflare Public Tunnel for Network Load Balancer (http://127.0.0.1:8080)..."
+"$TOOL_BIN" tunnel --url http://127.0.0.1:8080 --http2-origin=false
