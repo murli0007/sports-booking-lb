@@ -1,8 +1,8 @@
 # 🌐 Live Site
 
-You can access the live application directly from anywhere (if the local server and tunnel are running):
-* **[Sports Booking Platform](https://elevator-photo-margarita.ngrok-free.dev/booking.html)**
-* **[Operations & Auto-Scaler Dashboard](https://elevator-photo-margarita.ngrok-free.dev/dashboard.html)**
+You can access the live application directly from anywhere (when the local server & tunnel are running):
+* 🏟️ **[Sports Booking Platform](https://customers-gratis-biggest-disciplinary.trycloudflare.com/booking.html)**
+* 📊 **[Operations & Auto-Scaler Dashboard](https://customers-gratis-biggest-disciplinary.trycloudflare.com/dashboard.html)**
 
 --- 
 

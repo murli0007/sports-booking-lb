@@ -76,11 +76,10 @@ if [ -f "$CLOUDFLARED_BIN" ]; then
         gh repo edit murli0007/sports-booking-lb --homepage "$TUNNEL_URL/booking.html" 2>/dev/null || true
         
         # Update README.md
-        if grep -q "trycloudflare.com" README.md 2>/dev/null; then
-            sed -i '' -E "s|https://[-a-z0-9.]*\.trycloudflare\.com|$TUNNEL_URL|g" README.md
-            git add README.md 2>/dev/null || true
-            git commit -m "Auto-update live public tunnel URL" 2>/dev/null || true
-            git push private-repo HEAD:main 2>/dev/null || true
-        fi
+        sed -i '' -E "s|https://[^/]+/booking\.html|$TUNNEL_URL/booking.html|g" README.md
+        sed -i '' -E "s|https://[^/]+/dashboard\.html|$TUNNEL_URL/dashboard.html|g" README.md
+        git add README.md 2>/dev/null || true
+        git commit -m "Auto-update live public tunnel URL" 2>/dev/null || true
+        git push private-repo HEAD:main 2>/dev/null || true
     fi
 fi
