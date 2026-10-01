@@ -1,8 +1,8 @@
 # 🌐 Live Site
 
 You can access the live application directly from anywhere (when the local server & tunnel are running):
-* 🏟️ **[Sports Booking Platform](https://serial-plus-impressed-anybody.trycloudflare.com/booking.html)**
-* 📊 **[Operations & Auto-Scaler Dashboard](https://serial-plus-impressed-anybody.trycloudflare.com/dashboard.html)**
+* 🏟️ **[Sports Booking Platform](https://modes-revision-yorkshire-float.trycloudflare.com/booking.html)**
+* 📊 **[Operations & Auto-Scaler Dashboard](https://modes-revision-yorkshire-float.trycloudflare.com/dashboard.html)**
 
 --- 
 
