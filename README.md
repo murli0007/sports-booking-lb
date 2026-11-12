@@ -2,7 +2,12 @@
 
 A Java 21 / Spring Boot 4.1.1 sports venue and seat-booking application fronted by a health-aware HTTP load balancer, live operations dashboard, traffic generator, and local JVM autoscaler.
 
-> **Deployment status & $0 hosting:** Render Blueprint configuration ([render.yaml](render.yaml), [Dockerfile](Dockerfile), [deploy/container-entrypoint.sh](deploy/container-entrypoint.sh)) is prepared for Render's **$0 Free Web Service tier** (no credit card required). Because no Render account/API integration is connected in this environment, the live public `https://*.onrender.com` URLs are pending the final Blueprint connection step (see [Cloud Deployment (Render Free Tier)](#cloud-deployment-render-free-tier)). Temporary `trycloudflare.com` quick tunnels are strictly opt-in for local demos and are not persisted here.
+## Live Deployment (Render Free Tier — $0/month)
+
+- **Booking Portal:** https://murli-sports-booking-lb.onrender.com/
+- **Operations Dashboard:** https://murli-sports-booking-lb.onrender.com/dashboard.html
+
+> **Free-tier uptime & persistence notice:** These URLs use a stable `onrender.com` hostname, **not** continuous 24/7 uptime. Render's $0 free web services sleep after 15 minutes of inactivity (taking ~30–60 seconds per sleeping service on cold start), share a 750 free instance-hour/month workspace pool across the load balancer and 3 backend services (`BALANCER_AUTOSCALE_ENABLED=false`), and clear all in-memory bookings, metrics, and H2 seat records whenever a service sleeps or restarts.
 
 ## Architecture
 
