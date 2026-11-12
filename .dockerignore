@@ -1,0 +1,8 @@
+.git
+.github
+.run
+logs
+jdk21
+**/target
+.DS_Store
+*.log

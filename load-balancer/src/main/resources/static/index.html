@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=7">
   <style>
     /* Critical Booking & Stadium Styles Guaranteed to Render */
     .sports-nav-strip { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0 16px; margin: 18px 0 24px; }
@@ -120,25 +120,11 @@
 
         <div class="hero-status-card">
           <div class="hero-status-head">
-            <span class="hero-status-dot"></span> CLUSTER NODES <span id="hero-network-state">EVALUATING</span>
+            <span class="hero-status-dot"></span> CLUSTER NODES <span id="hero-network-state">CHECKING</span>
           </div>
           <div class="hero-status-title">High-Availability Booking Cluster</div>
-          <div class="hero-server-stack">
-            <div>
-              <span class="mini-server-icon">01</span>
-              <span><b>Backend Node 01</b><small>Port 8081 · Active</small></span>
-              <i id="hero-health-1"></i>
-            </div>
-            <div>
-              <span class="mini-server-icon">02</span>
-              <span><b>Backend Node 02</b><small>Port 8082 · Active</small></span>
-              <i id="hero-health-2"></i>
-            </div>
-            <div>
-              <span class="mini-server-icon">03</span>
-              <span><b>Backend Node 03</b><small>Port 8083 · Active</small></span>
-              <i id="hero-health-3"></i>
-            </div>
+          <div class="hero-server-stack" id="hero-server-stack">
+            <div class="hero-server-empty">Checking active backend nodes…</div>
           </div>
           <a href="/dashboard.html" class="status-card-link">Open Network Dashboard <span>↗</span></a>
         </div>
@@ -313,22 +299,27 @@
               </div>
               <div class="date-input-wrap">
                 <span class="date-icon">📅</span>
-                <input id="booking-date" type="date" value="2026-09-29">
+                <input id="booking-date" type="date" value="">
               </div>
             </div>
 
             <div class="booking-field-col">
               <label class="booking-step-label" for="customer-name">STEP 3 &nbsp;·&nbsp; ATTENDEE / BOOKING NAME</label>
-              <input id="customer-name" class="name-input" type="text" autocomplete="name" maxlength="60" placeholder="Enter attendee / booking name" value="Murli Gaurav">
-              <p class="field-hint-text">Tickets and cluster booking receipts will be issued under this name.</p>
+              <input id="customer-name" class="name-input" type="text" autocomplete="name" maxlength="60" placeholder="Enter attendee / booking name" value="">
+              <p class="field-hint-text" id="customer-name-hint">Enter an attendee name (up to 60 characters) to confirm seats.</p>
             </div>
+          </div>
+
+          <div id="booking-status-banner" class="booking-status-banner loading" style="display:none;" role="status">
+            <span id="booking-status-text">Loading availability…</span>
+            <button type="button" id="booking-retry-btn" style="display:none;">Retry</button>
           </div>
 
           <!-- Time Intervals -->
           <div class="intervals-step-wrap">
             <div class="slots-label">
               <label class="booking-step-label">STEP 4 &nbsp;·&nbsp; SELECT TIME INTERVAL</label>
-              <span id="available-seats-count" class="available-badge">38 of 40 seats free</span>
+              <span id="available-seats-count" class="available-badge">Loading availability…</span>
             </div>
             <div class="intervals-grid" id="time-intervals-container">
               <button type="button" class="interval-btn active" data-time="07:00 - 09:00">
@@ -442,24 +433,21 @@
             <div class="selection-bar">
               <div class="selection-info">
                 <div class="selection-info-header">
-                  <b id="selection-seat-count">2 seats chosen (A1, A2)</b>
-                  <button type="button" id="clear-selection-btn" class="clear-selection-button" style="display:inline-flex;">Clear Selection ✕</button>
+                  <b id="selection-seat-count">No seats selected</b>
+                  <button type="button" id="clear-selection-btn" class="clear-selection-button" style="display:none;">Clear Selection ✕</button>
                 </div>
-                <small id="selection-guide-text">Seats ready for checkout. Click any chip or seat to remove.</small>
-                <div class="selection-chips" id="selection-chips">
-                  <button type="button" class="sel-chip" data-seat-id="A1">A1 <span class="chip-remove">✕</span></button>
-                  <button type="button" class="sel-chip" data-seat-id="A2">A2 <span class="chip-remove">✕</span></button>
-                </div>
+                <small id="selection-guide-text">Click seats on the stadium floor to select or remove.</small>
+                <div class="selection-chips" id="selection-chips"></div>
               </div>
               <div class="selection-total">
-                <strong id="selection-total-amount">₹2,400</strong>
+                <strong id="selection-total-amount">₹0</strong>
                 <span>total cost</span>
               </div>
             </div>
           </div>
 
           <!-- Confirm Booking Button -->
-          <button id="confirm-booking-btn" class="confirm-booking">
+          <button id="confirm-booking-btn" class="confirm-booking" disabled>
             <span class="btn-label">Confirm Booking</span>
             <b class="btn-arrow">→</b>
           </button>
@@ -527,6 +515,6 @@
   </footer>
 
   <div class="booking-toast" id="booking-toast" role="status"></div>
-  <script src="booking.js?v=6"></script>
+  <script src="booking.js?v=7"></script>
 </body>
 </html>

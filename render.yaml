@@ -1,0 +1,105 @@
+services:
+  - type: web
+    name: murli-sports-booking-lb
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: SERVICE_ROLE
+        value: load-balancer
+      - key: BALANCER_AUTOSCALE_ENABLED
+        value: "false"
+      - key: HEALTH_CHECK_INTERVAL_MS
+        value: "10000"
+      - key: BALANCER_CONNECT_TIMEOUT_MS
+        value: "10000"
+      - key: BALANCER_READ_TIMEOUT_MS
+        value: "60000"
+      - key: BALANCER_MAX_TRAFFIC_REQUESTS
+        value: "500"
+      - key: BALANCER_MAX_TRAFFIC_CONCURRENCY
+        value: "50"
+      - key: BALANCER_ADMIN_ALLOW_UNAUTHENTICATED
+        value: "false"
+      - key: BALANCER_ADMIN_TOKEN
+        generateValue: true
+      - key: BALANCER_BACKEND_1
+        value: https://murli-sports-backend-1.onrender.com
+      - key: BALANCER_BACKEND_2
+        value: https://murli-sports-backend-2.onrender.com
+      - key: BALANCER_BACKEND_3
+        value: https://murli-sports-backend-3.onrender.com
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss256k"
+
+  - type: web
+    name: murli-sports-backend-1
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: SERVICE_ROLE
+        value: backend-server
+      - key: SERVER_NAME
+        value: Server-1
+      - key: BACKEND_ADMIN_ALLOW_UNAUTHENTICATED
+        value: "false"
+      - key: BACKEND_ADMIN_TOKEN
+        fromService:
+          type: web
+          name: murli-sports-booking-lb
+          envVarKey: BALANCER_ADMIN_TOKEN
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss256k"
+
+  - type: web
+    name: murli-sports-backend-2
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: SERVICE_ROLE
+        value: backend-server
+      - key: SERVER_NAME
+        value: Server-2
+      - key: BACKEND_ADMIN_ALLOW_UNAUTHENTICATED
+        value: "false"
+      - key: BACKEND_ADMIN_TOKEN
+        fromService:
+          type: web
+          name: murli-sports-booking-lb
+          envVarKey: BALANCER_ADMIN_TOKEN
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss256k"
+
+  - type: web
+    name: murli-sports-backend-3
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: SERVICE_ROLE
+        value: backend-server
+      - key: SERVER_NAME
+        value: Server-3
+      - key: BACKEND_ADMIN_ALLOW_UNAUTHENTICATED
+        value: "false"
+      - key: BACKEND_ADMIN_TOKEN
+        fromService:
+          type: web
+          name: murli-sports-booking-lb
+          envVarKey: BALANCER_ADMIN_TOKEN
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss256k"

@@ -6,4 +6,5 @@ target/
 *.iml
 *.log
 jdk21/
-jdk21/
+.run/
+logs/

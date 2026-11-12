@@ -574,79 +574,30 @@ body.app-shell{background:var(--bg);color:var(--text);font-family:'DM Sans',Aria
 .reset-button:hover{background:#211f3a;color:#fff}
 .reset-button:disabled{opacity:.55;cursor:progress}
 
+/* Error & empty state banners */
+.api-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:8px;border:1px solid #5a222d;background:#261219;color:#fecdd3;font-size:11px}
+.api-banner button{background:#b91c1c;color:#fff;border:0;border-radius:5px;padding:5px 10px;font-size:10px;font-weight:600;cursor:pointer}
+.api-banner button:hover{background:#991b1b}
+.booking-status-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:10px 14px;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:500}
+.booking-status-banner.loading{border-color:#bfdbfe;background:#eff6ff;color:#1e40af}
+.booking-status-banner button{background:#dc2626;color:#fff;border:0;border-radius:6px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer}
+.booking-status-banner button:hover{background:#b91c1c}
+.hero-server-empty{color:#94a3b8;font-size:11px;padding:10px;text-align:center;background:#18243b;border:1px dashed #2e405f;border-radius:7px}
+
 /* Traffic Lab Autoscaling Controls */
-.autoscale-callout {
-  margin: 14px 0 10px;
-  background: #0f172a;
-  border: 1px solid #1e293b;
-  border-radius: 8px;
-  padding: 12px;
-}
-.autoscale-callout-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-.autoscale-tag {
-  color: #38bdf8;
-  font-family: 'DM Mono', monospace;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-}
-.autoscale-status-live {
-  font-family: 'DM Mono', monospace;
-  font-size: 8px;
-  color: #4ade80;
-  background: rgba(74, 222, 128, 0.1);
-  padding: 2px 6px;
-  border-radius: 4px;
-  border: 1px solid rgba(74, 222, 128, 0.2);
-}
-.autoscale-desc {
-  font-size: 9px;
-  color: #94a3b8;
-  line-height: 1.45;
-  margin: 0 0 10px;
-}
-.autoscale-desc b {
-  color: #e2e8f0;
-}
-.preset-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.preset-pill {
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: 5px;
-  border: 1px solid #2a354b;
-  background: #172033;
-  color: #cbd5e1;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 9px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.preset-pill:hover {
-  background: #1e293b;
-  border-color: #3b82f6;
-  color: #ffffff;
-}
-.preset-pill.autoscale-pill {
-  border-color: #4f46e5;
-  background: #1e1b4b;
-  color: #c7d2fe;
-}
-.preset-pill.autoscale-pill:hover {
-  background: #312e81;
-  border-color: #818cf8;
-  color: #ffffff;
-}
+.autoscale-callout{margin:14px 0 10px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:12px}
+.autoscale-callout-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.autoscale-tag{color:#38bdf8;font-family:'DM Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.8px}
+.autoscale-status-live{font-family:'DM Mono',monospace;font-size:8px;color:#4ade80;background:rgba(74,222,128,.1);padding:2px 6px;border-radius:4px;border:1px solid rgba(74,222,128,.2)}
+.autoscale-status-live.disabled{color:#fbbf24;background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.25)}
+.autoscale-desc{font-size:9px;color:#94a3b8;line-height:1.45;margin:0 0 10px}
+.autoscale-desc b{color:#e2e8f0}
+.preset-row{display:flex;flex-direction:column;gap:6px}
+.preset-pill{width:100%;padding:6px 10px;border-radius:5px;border:1px solid #2a354b;background:#172033;color:#cbd5e1;font-family:'DM Sans',sans-serif;font-size:9px;font-weight:600;text-align:left;cursor:pointer;transition:all .15s ease}
+.preset-pill:hover:not(:disabled){background:#1e293b;border-color:#3b82f6;color:#ffffff}
+.preset-pill:disabled{opacity:.45;cursor:not-allowed}
+.preset-pill.autoscale-pill{border-color:#4f46e5;background:#1e1b4b;color:#c7d2fe}
+.preset-pill.autoscale-pill:hover:not(:disabled){background:#312e81;border-color:#818cf8;color:#ffffff}
 
 /* Modern Multi-Sport & Multi-Seat Layout */
 .booking-form-card {
