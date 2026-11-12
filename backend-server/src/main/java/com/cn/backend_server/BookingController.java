@@ -1,14 +1,23 @@
 package com.cn.backend_server;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.web.bind.annotation.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
-import java.time.Instant;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class BookingController {
     private final SeatRepository repo;
+    private final int simulatedDelayMs;
+    private final String adminToken;
+    private final boolean allowUnauthenticatedAdmin;
 
     @Value("${server.port}")
     private int port;
@@ -16,7 +25,15 @@ public class BookingController {
     @Value("${server.name:Server}")
     private String serverName;
 
-    public BookingController(SeatRepository repo) { this.repo = repo; }
+    public BookingController(SeatRepository repo,
+                             @Value("${backend.simulated-delay-ms:2}") int simulatedDelayMs,
+                             @Value("${backend.admin.token:}") String adminToken,
+                             @Value("${backend.admin.allow-unauthenticated:false}") boolean allowUnauthenticatedAdmin) {
+        this.repo = repo;
+        this.simulatedDelayMs = Math.max(0, simulatedDelayMs);
+        this.adminToken = adminToken == null ? "" : adminToken.trim();
+        this.allowUnauthenticatedAdmin = allowUnauthenticatedAdmin;
+    }
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -34,27 +51,64 @@ public class BookingController {
     }
 
     @PostMapping("/book")
-    public synchronized Map<String, Object> book(@RequestParam String seat,
-                                                 @RequestParam(required = false) String sport,
-                                                 @RequestParam(required = false) String date,
-                                                 @RequestParam(required = false) String time,
-                                                 @RequestParam(required = false) String customerName) throws InterruptedException {
-        Thread.sleep(ThreadLocalRandom.current().nextInt(2, 10)); // minimal delay
-        if (!repo.existsById(seat)) {
-            repo.save(new Seat(seat));
+    public ResponseEntity<Map<String, Object>> book(@RequestParam(required = false) String seat,
+                                                    @RequestParam(required = false) String sport,
+                                                    @RequestParam(required = false) String date,
+                                                    @RequestParam(required = false) String time,
+                                                    @RequestParam(required = false) String customerName) throws InterruptedException {
+        String normalizedSeat = seat == null ? "" : seat.trim();
+        if (normalizedSeat.isEmpty() || normalizedSeat.length() > 120) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "error", "Seat identifier is required and must be at most 120 characters."
+            ));
         }
-        repo.book(seat);
+
+        String normalizedName = customerName == null ? "Guest" : customerName.trim();
+        if (normalizedName.isEmpty()) {
+            normalizedName = "Guest";
+        }
+        if (normalizedName.length() > 60) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "error", "Customer name must be at most 60 characters."
+            ));
+        }
+
+        if (simulatedDelayMs > 0) {
+            Thread.sleep(ThreadLocalRandom.current().nextInt(1, simulatedDelayMs + 1));
+        }
+
+        if (!repo.existsById(normalizedSeat)) {
+            try {
+                repo.saveAndFlush(new Seat(normalizedSeat));
+            } catch (DataIntegrityViolationException ignored) {
+                // Another concurrent request created this seat record first.
+            }
+        }
+
+        int updated = repo.book(normalizedSeat);
+        if (updated == 0) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "success", false,
+                    "error", "Seat " + normalizedSeat + " is already booked on " + serverName + ".",
+                    "seat", normalizedSeat,
+                    "server", serverName,
+                    "port", port
+            ));
+        }
+
         Map<String, Object> res = new HashMap<>();
         res.put("success", true);
-        res.put("seat", seat);
-        res.put("sport", sport != null ? sport : "General");
-        res.put("date", date != null ? date : "");
-        res.put("time", time != null ? time : "");
-        res.put("customerName", customerName != null ? customerName : "Guest");
+        res.put("seat", normalizedSeat);
+        res.put("sport", sport != null && !sport.isBlank() ? sport.trim() : "General");
+        res.put("date", date != null ? date.trim() : "");
+        res.put("time", time != null ? time.trim() : "");
+        res.put("customerName", normalizedName);
         res.put("server", serverName);
         res.put("port", port);
         res.put("timestamp", Instant.now().toString());
-        return res;
+        return ResponseEntity.ok(res);
     }
 
     @GetMapping("/api/seats")
@@ -73,9 +127,26 @@ public class BookingController {
     }
 
     @DeleteMapping("/admin/seat-data")
-    public Map<String, Integer> resetSeatData() {
+    public Map<String, Integer> resetSeatData(@RequestHeader(value = "X-Admin-Token", required = false) String providedToken) {
+        requireAdminAccess(providedToken);
         int removed = (int) repo.count();
         repo.deleteAllInBatch();
         return Map.of("deleted", removed);
+    }
+
+    private void requireAdminAccess(String providedToken) {
+        if (!adminToken.isEmpty()) {
+            String candidate = providedToken == null ? "" : providedToken.trim();
+            if (!MessageDigest.isEqual(
+                    adminToken.getBytes(StandardCharsets.UTF_8),
+                    candidate.getBytes(StandardCharsets.UTF_8))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Valid X-Admin-Token header is required.");
+            }
+            return;
+        }
+        if (!allowUnauthenticatedAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Admin endpoints are disabled unless BACKEND_ADMIN_TOKEN is configured.");
+        }
     }
 }

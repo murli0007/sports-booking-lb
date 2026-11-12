@@ -5,6 +5,7 @@ import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -19,9 +20,7 @@ public class BookingService {
             "17:30 - 19:30",
             "20:00 - 22:00"
     );
-
-    // Legacy times for backwards compatibility
-    public static final List<String> LEGACY_TIMES = List.of("06:00", "08:30", "11:00", "15:00", "18:00", "20:30");
+    private static final Pattern VALID_SEAT_PATTERN = Pattern.compile("^[A-D](10|[1-9])$");
 
     static {
         VENUES.put("cricket", "Arun Jaitley Cricket Stadium · New Delhi");
@@ -105,6 +104,7 @@ public class BookingService {
     public Map<String, Object> seatAvailability(String venueId, String date, String time) {
         String normalizedVenue = normalizeVenue(venueId);
         validateDate(date);
+        String normalizedTime = validateTime(time);
         resetLock.readLock().lock();
         try {
             List<Map<String, Object>> template = generateSeatsTemplate();
@@ -113,7 +113,7 @@ public class BookingService {
 
             for (Map<String, Object> s : template) {
                 String seatId = (String) s.get("id");
-                String key = seatKey(normalizedVenue, date, time, seatId);
+                String key = seatKey(normalizedVenue, date, normalizedTime, seatId);
                 boolean isBooked = bookings.containsKey(key) || pending.contains(key);
                 if (isBooked) bookedCount++;
 
@@ -127,7 +127,7 @@ public class BookingService {
             response.put("venueName", VENUES.getOrDefault(normalizedVenue, "Sports Arena"));
             response.put("sport", VENUE_SPORTS.getOrDefault(normalizedVenue, "Sports"));
             response.put("date", date);
-            response.put("time", time);
+            response.put("time", normalizedTime);
             response.put("totalSeats", template.size());
             response.put("bookedSeats", bookedCount);
             response.put("availableSeats", template.size() - bookedCount);
@@ -155,9 +155,6 @@ public class BookingService {
                         }
                     }
                 }
-                // Backwards compatibility slot check
-                String legacyKey = normalizedVenue + "|" + date + "|" + time;
-                if (bookings.containsKey(legacyKey)) bookedSeats = totalSeats;
 
                 return Map.<String, Object>of(
                         "time", time,
@@ -172,80 +169,72 @@ public class BookingService {
     }
 
     public Booking reserve(String venueId, String date, String time, String customerName) {
-        return reserve(venueId, date, time, List.of("A1"), customerName);
+        return reserve(venueId, date, time, List.of("A1"), customerName, true);
     }
 
     public Booking reserve(String venueId, String date, String time, List<String> seatIds, String customerName) {
+        return reserve(venueId, date, time, seatIds, customerName, false);
+    }
+
+    public Booking reserve(String venueId, String date, String time, List<String> seatIds, String customerName, boolean allowDefaultName) {
         String normalizedVenue = normalizeVenue(venueId);
-        validateDate(date);
-        if (seatIds == null || seatIds.isEmpty()) {
-            throw new IllegalArgumentException("Please select at least one seat to book.");
-        }
-        String name = customerName == null ? "" : customerName.trim();
-        if (name.isBlank() || name.length() > 60) {
-            name = "Guest User";
-        }
+        String normalizedDate = validateDate(date);
+        String normalizedTime = validateTime(time);
+        List<String> normalizedSeats = normalizeAndValidateSeats(seatIds);
+        String name = validateCustomerName(customerName, allowDefaultName);
 
         resetLock.readLock().lock();
-        List<String> reservedKeys = new ArrayList<>();
+        List<String> reservedKeys = new ArrayList<>(normalizedSeats.size());
         try {
-            // First pass: verify and lock pending keys atomically
-            for (String seatId : seatIds) {
-                String key = seatKey(normalizedVenue, date, time, seatId.trim().toUpperCase());
+            for (String seatId : normalizedSeats) {
+                String key = seatKey(normalizedVenue, normalizedDate, normalizedTime, seatId);
                 if (bookings.containsKey(key) || !pending.add(key)) {
-                    // Release already acquired pending locks
-                    reservedKeys.forEach(pending::remove);
                     throw new SlotAlreadyBookedException("Seat " + seatId + " is already booked for this session.");
                 }
                 reservedKeys.add(key);
             }
 
-            // Route each seat to backend cluster so load is distributed across servers
-            String lastServerName = "Server-1";
-            long lastLatency = 12L;
+            Set<String> serversUsed = new LinkedHashSet<>();
+            long totalLatency = 0L;
             String lastAlgo = routing.getEffectiveAlgorithm();
 
             for (String seatKey : reservedKeys) {
-                String seatName = seatKey.substring(seatKey.lastIndexOf('|') + 1);
                 Map<String, String> params = Map.of(
                         "sport", VENUE_SPORTS.getOrDefault(normalizedVenue, "Sports"),
-                        "date", date,
-                        "time", time,
-                        "seat", seatName,
+                        "date", normalizedDate,
+                        "time", normalizedTime,
                         "customerName", name
                 );
-                try {
-                    Map<String, Object> result = routing.postBooking(seatKey, params);
-                    if (result != null) {
-                        lastServerName = String.valueOf(result.getOrDefault("serverName", lastServerName));
-                        if (result.get("latencyMs") instanceof Number lat) {
-                            lastLatency = lat.longValue();
-                        }
-                        lastAlgo = String.valueOf(result.getOrDefault("algorithm", lastAlgo));
-                    }
-                } catch (Exception ignored) {
+                Map<String, Object> result = routing.postBooking(seatKey, params);
+                if (result == null) {
+                    throw new NoHealthyBackendException();
                 }
+                serversUsed.add(String.valueOf(result.getOrDefault("serverName", "Backend")));
+                if (result.get("latencyMs") instanceof Number lat) {
+                    totalLatency += lat.longValue();
+                }
+                lastAlgo = String.valueOf(result.getOrDefault("algorithm", lastAlgo));
             }
 
-            String bookingId = "SPX-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+            long averageLatency = Math.round((double) totalLatency / reservedKeys.size());
+            String serverSummary = String.join(", ", serversUsed);
+            String bookingId = "SPX-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
             Booking booking = new Booking(
                     bookingId,
                     normalizedVenue,
                     VENUES.getOrDefault(normalizedVenue, "Sports Venue"),
                     VENUE_SPORTS.getOrDefault(normalizedVenue, "Sports"),
-                    date,
-                    time,
-                    seatIds,
+                    normalizedDate,
+                    normalizedTime,
+                    List.copyOf(normalizedSeats),
                     name,
-                    lastServerName,
-                    lastLatency,
+                    serverSummary,
+                    averageLatency,
                     lastAlgo
             );
 
-            // Commit bookings
             for (String key : reservedKeys) {
                 bookings.put(key, booking);
-                pending.remove(key);
             }
             return booking;
         } finally {
@@ -267,30 +256,82 @@ public class BookingService {
     }
 
     public String normalizeVenue(String input) {
-        if (input == null || input.isBlank()) return "arun-jaitley";
-        String lower = input.trim().toLowerCase();
+        if (input == null || input.isBlank()) {
+            throw new IllegalArgumentException("Venue or sport is required.");
+        }
+        String lower = input.trim().toLowerCase(Locale.ROOT);
         if (VENUES.containsKey(lower)) return lower;
         if (lower.contains("cricket")) return "arun-jaitley";
         if (lower.contains("football")) return "city-arena";
         if (lower.contains("tennis")) return "grand-tennis";
         if (lower.contains("basket")) return "indoor-arena";
         if (lower.contains("badminton")) return "smash-complex";
-        return "arun-jaitley";
+        throw new IllegalArgumentException("Unsupported venue '" + input.trim() + "'.");
     }
 
     public List<String> getAllSupportedTimes() {
         return TIMES;
     }
 
-    private void validateDate(String date) {
-        try {
-            LocalDate parsed = LocalDate.parse(date);
-            if (parsed.isBefore(LocalDate.now().minusDays(1)) || parsed.isAfter(LocalDate.now().plusDays(90))) {
-                throw new IllegalArgumentException("Choose a date within the next 90 days.");
-            }
-        } catch (DateTimeParseException | NullPointerException e) {
+    private String validateDate(String date) {
+        if (date == null || date.isBlank()) {
             throw new IllegalArgumentException("Choose a valid booking date (YYYY-MM-DD).");
         }
+        String trimmed = date.trim();
+        try {
+            LocalDate parsed = LocalDate.parse(trimmed);
+            if (parsed.isBefore(LocalDate.now().minusDays(1)) || parsed.isAfter(LocalDate.now().plusDays(90))) {
+                throw new IllegalArgumentException("Choose a booking date within the next 90 days.");
+            }
+            return trimmed;
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Choose a valid booking date (YYYY-MM-DD).");
+        }
+    }
+
+    private String validateTime(String time) {
+        if (time == null || time.isBlank()) {
+            throw new IllegalArgumentException("Choose a valid time slot.");
+        }
+        String trimmed = time.trim();
+        if (!TIMES.contains(trimmed)) {
+            throw new IllegalArgumentException("Unsupported time slot '" + trimmed + "'. Allowed slots: " + String.join(", ", TIMES));
+        }
+        return trimmed;
+    }
+
+    private List<String> normalizeAndValidateSeats(List<String> seatIds) {
+        if (seatIds == null || seatIds.isEmpty()) {
+            throw new IllegalArgumentException("Select at least one seat between A1 and D10.");
+        }
+        if (seatIds.size() > 40) {
+            throw new IllegalArgumentException("Cannot book more than 40 seats in one request.");
+        }
+        Set<String> unique = new LinkedHashSet<>();
+        for (String raw : seatIds) {
+            String normalized = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
+            if (!VALID_SEAT_PATTERN.matcher(normalized).matches()) {
+                throw new IllegalArgumentException("Invalid seat '" + (raw == null ? "" : raw.trim()) + "'. Valid seats are A1-A10, B1-B10, C1-C10, D1-D10.");
+            }
+            if (!unique.add(normalized)) {
+                throw new IllegalArgumentException("Duplicate seat '" + normalized + "' in booking request.");
+            }
+        }
+        return new ArrayList<>(unique);
+    }
+
+    private String validateCustomerName(String customerName, boolean allowDefault) {
+        String trimmed = customerName == null ? "" : customerName.trim();
+        if (trimmed.isEmpty()) {
+            if (allowDefault) {
+                return "Guest User";
+            }
+            throw new IllegalArgumentException("Attendee / customer name is required.");
+        }
+        if (trimmed.length() > 60) {
+            throw new IllegalArgumentException("Customer name must be 60 characters or fewer.");
+        }
+        return trimmed;
     }
 
     public String seatKey(String venueId, String date, String time, String seatId) {

@@ -4,10 +4,12 @@ let currentSport = 'cricket';
 let currentVenue = 'arun-jaitley';
 let currentDate = '';
 let currentTime = '07:00 - 09:00';
-let selectedSeats = new Set(['A1', 'A2']);
+let selectedSeats = new Set();
 let seatDataMap = new Map();
 let toastHandle;
 let availabilitySequence = 0;
+let availabilityLoaded = false;
+let networkRefreshing = false;
 
 const SPORTS_DATA = {
   'cricket': { id: 'cricket', venueId: 'arun-jaitley', name: 'Arun Jaitley Cricket Stadium', location: 'New Delhi', sport: 'Cricket', icon: '🏏', pitch: '🏏 CRICKET PITCH & 22-YARD STRIP' },
@@ -44,12 +46,12 @@ function initDefaultSeats() {
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
   });
   let payload = {};
   try { payload = await response.json(); } catch (_) {}
-  if (!response.ok) throw new Error(payload.message || `Request failed (${response.status})`);
+  if (!response.ok) throw new Error(payload.message || payload.error || `Request failed (${response.status})`);
   return payload;
 }
 
@@ -60,6 +62,21 @@ function showToast(text) {
   toast.classList.add('visible');
   clearTimeout(toastHandle);
   toastHandle = setTimeout(() => toast.classList.remove('visible'), 3500);
+}
+
+function setBookingStatusBanner(mode, text) {
+  const banner = byId('booking-status-banner');
+  const label = byId('booking-status-text');
+  const retryBtn = byId('booking-retry-btn');
+  if (!banner || !label) return;
+  if (mode === 'none') {
+    banner.style.display = 'none';
+    return;
+  }
+  banner.className = mode === 'error' ? 'booking-status-banner' : 'booking-status-banner loading';
+  label.textContent = text;
+  if (retryBtn) retryBtn.style.display = mode === 'error' ? 'inline-block' : 'none';
+  banner.style.display = 'flex';
 }
 
 function localDate(date) {
@@ -87,9 +104,6 @@ function selectSport(sportKey, preserveSelection = false) {
 
   if (!preserveSelection) {
     selectedSeats.clear();
-    // Default to A1 and A2 for immediate friendly clickability
-    selectedSeats.add('A1');
-    selectedSeats.add('A2');
   }
 
   updateSelectionBar();
@@ -108,6 +122,7 @@ async function loadIntervalsAndSeats() {
 
   const token = ++availabilitySequence;
   const intervalsContainer = byId('time-intervals-container');
+  setBookingStatusBanner('loading', 'Checking live slot availability…');
 
   try {
     const intervals = await requestJson(`/api/bookings/availability?venueId=${encodeURIComponent(currentVenue)}&date=${encodeURIComponent(currentDate)}`);
@@ -139,32 +154,41 @@ async function loadIntervalsAndSeats() {
       if (!matchedCurrent && intervals.length > 0) {
         const firstAvail = intervals.find(i => !i.booked) || intervals[0];
         currentTime = firstAvail.time;
-        const targetBtn = intervalsContainer.querySelector(`[data-time="${currentTime}"]`);
-        if (targetBtn) targetBtn.classList.add('active');
+        intervalsContainer.querySelectorAll('.interval-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.time === currentTime);
+        });
       }
     }
 
-    await loadSeatsForCurrentSlot();
+    await loadSeatsForCurrentSlot(token);
   } catch (err) {
     if (token !== availabilitySequence) return;
-    // Fall back smoothly to pre-rendered or default slots
-    await loadSeatsForCurrentSlot();
+    availabilityLoaded = false;
+    const countBadge = byId('available-seats-count');
+    if (countBadge) countBadge.textContent = 'Availability unavailable';
+    setBookingStatusBanner('error', `Could not load availability: ${err.message}`);
+    updateSelectionBar();
   }
 }
 
-async function loadSeatsForCurrentSlot() {
+async function loadSeatsForCurrentSlot(sequenceToken = ++availabilitySequence) {
   const seatsWrap = byId('stadium-seat-grid');
   if (!seatsWrap) return;
 
   try {
     const data = await requestJson(`/api/bookings/seats?venueId=${encodeURIComponent(currentVenue)}&date=${encodeURIComponent(currentDate)}&time=${encodeURIComponent(currentTime)}`);
+    if (sequenceToken !== availabilitySequence) return;
     const seats = data.seats || [];
-    if (!seats.length) return;
+    if (!seats.length) {
+      availabilityLoaded = false;
+      setBookingStatusBanner('error', 'No seat map returned for the selected slot.');
+      updateSelectionBar();
+      return;
+    }
 
     seatDataMap.clear();
     seats.forEach(s => seatDataMap.set(s.id, s));
 
-    // Remove any previously selected seat that is now booked by someone else
     selectedSeats.forEach(id => {
       const s = seatDataMap.get(id);
       if (s && s.booked) {
@@ -172,6 +196,8 @@ async function loadSeatsForCurrentSlot() {
       }
     });
 
+    availabilityLoaded = true;
+    setBookingStatusBanner('none', '');
     renderStadiumSeats(seats);
 
     const openCount = seats.filter(s => !s.booked).length;
@@ -180,8 +206,11 @@ async function loadSeatsForCurrentSlot() {
 
     updateSelectionBar();
   } catch (err) {
-    // If backend request fails, keep existing rendered seats and ensure seatDataMap has defaults
-    initDefaultSeats();
+    if (sequenceToken !== availabilitySequence) return;
+    availabilityLoaded = false;
+    const countBadge = byId('available-seats-count');
+    if (countBadge) countBadge.textContent = 'Seats unavailable';
+    setBookingStatusBanner('error', `Could not load seat map: ${err.message}`);
     updateSelectionBar();
   }
 }
@@ -295,19 +324,32 @@ function updateSelectionBar() {
   }
 
   const customerName = byId('customer-name')?.value.trim();
+  const nameHint = byId('customer-name-hint');
+  if (nameHint) {
+    nameHint.textContent = !customerName
+      ? 'Enter an attendee name above to enable booking.'
+      : 'Tickets and cluster booking receipts will be issued under this name.';
+  }
   if (confirmBtn) {
-    confirmBtn.disabled = selectedSeats.size === 0 || !customerName;
+    confirmBtn.disabled = !availabilityLoaded || selectedSeats.size === 0 || !customerName;
   }
 }
 
 async function handleBookingSubmission() {
   const confirmBtn = byId('confirm-booking-btn');
   const customerNameInput = byId('customer-name');
-  const customerName = customerNameInput?.value.trim() || 'Murli Gaurav';
+  const customerName = customerNameInput?.value.trim() || '';
   const resultCard = byId('booking-result-card');
 
+  if (!customerName) {
+    showToast('Please enter an attendee name first.');
+    customerNameInput?.focus();
+    updateSelectionBar();
+    return;
+  }
+
   if (selectedSeats.size === 0) {
-    alert('Please pick at least one seat to book.');
+    showToast('Please pick at least one seat to book.');
     return;
   }
 
@@ -416,7 +458,18 @@ async function handleBookingSubmission() {
   }
 }
 
+function formatEndpointLabel(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.port ? `Port ${parsed.port}` : parsed.hostname;
+  } catch (_) {
+    return 'Active node';
+  }
+}
+
 async function refreshNetworkStatus() {
+  if (networkRefreshing) return;
+  networkRefreshing = true;
   try {
     const [servers, metrics, config] = await Promise.all([
       requestJson('/api/servers'),
@@ -429,16 +482,34 @@ async function refreshNetworkStatus() {
 
     const netState = byId('hero-network-state');
     if (netState) {
-      netState.textContent = healthyCount === activeServers.length ? 'ALL SERVERS ONLINE' : `${healthyCount} OF ${activeServers.length} ONLINE`;
+      netState.textContent = activeServers.length === 0
+        ? 'NO BACKENDS'
+        : healthyCount === activeServers.length
+        ? 'ALL SERVERS ONLINE'
+        : healthyCount === 0
+        ? 'CLUSTER OFFLINE'
+        : `${healthyCount} OF ${activeServers.length} ONLINE`;
     }
 
-    activeServers.slice(0, 3).forEach((server, index) => {
-      const dot = byId(`hero-health-${index + 1}`);
-      if (dot) {
-        dot.classList.toggle('server-down', server.status !== 'HEALTHY');
-        dot.title = `${server.name}: ${server.status}`;
+    const stack = byId('hero-server-stack');
+    if (stack) {
+      stack.replaceChildren();
+      if (activeServers.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'hero-server-empty';
+        empty.textContent = 'No active backend nodes registered.';
+        stack.appendChild(empty);
+      } else {
+        activeServers.slice(0, 6).forEach((server, index) => {
+          const item = document.createElement('div');
+          const healthy = server.status === 'HEALTHY';
+          const num = String(index + 1).padStart(2, '0');
+          const tag = server.autoScaled ? ' · Auto' : '';
+          item.innerHTML = `<span class="mini-server-icon">${num}</span><span><b>${escapeText(server.name)}</b><small>${escapeText(formatEndpointLabel(server.url))} · ${healthy ? 'Healthy' : 'Unhealthy'}${tag}</small></span><i class="${healthy ? '' : 'server-down'}" title="${escapeText(server.name)}: ${escapeText(server.status)}"></i>`;
+          stack.appendChild(item);
+        });
       }
-    });
+    }
 
     const reqCount = byId('hero-request-count');
     if (reqCount) {
@@ -450,11 +521,19 @@ async function refreshNetworkStatus() {
       const strat = config.algorithm === 'AUTO'
         ? `auto (${(config.effectiveAlgorithm || 'ROUND_ROBIN').replaceAll('_', ' ').toLowerCase()})`
         : config.algorithm.replaceAll('_', ' ').toLowerCase();
-      liveText.textContent = `${healthyCount} active nodes · ${strat}`;
+      liveText.textContent = `${healthyCount} of ${activeServers.length} healthy nodes · ${strat}`;
     }
   } catch (_) {
     const netState = byId('hero-network-state');
-    if (netState) netState.textContent = 'CHECKING CLUSTER';
+    if (netState) netState.textContent = 'CLUSTER OFFLINE';
+    const stack = byId('hero-server-stack');
+    if (stack) {
+      stack.innerHTML = '<div class="hero-server-empty">Unable to reach load balancer cluster API.</div>';
+    }
+    const liveText = byId('venue-live-text');
+    if (liveText) liveText.textContent = 'Cluster API unavailable';
+  } finally {
+    networkRefreshing = false;
   }
 }
 
@@ -612,6 +691,12 @@ function initApp() {
   const confirmBtn = byId('confirm-booking-btn');
   if (confirmBtn) {
     confirmBtn.addEventListener('click', handleBookingSubmission);
+  }
+
+  // Retry availability button
+  const retryBtn = byId('booking-retry-btn');
+  if (retryBtn) {
+    retryBtn.addEventListener('click', loadIntervalsAndSeats);
   }
 
   // Mobile menu toggle

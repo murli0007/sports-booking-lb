@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, codex/** ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Make Maven wrappers executable
+        run: chmod +x backend-server/mvnw load-balancer/mvnw
+
+      - name: Test and package backend-server
+        working-directory: backend-server
+        run: ./mvnw -B test package
+
+      - name: Test and package load-balancer
+        working-directory: load-balancer
+        run: ./mvnw -B test package
