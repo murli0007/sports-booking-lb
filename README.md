@@ -1,65 +1,60 @@
 # Sports Booking Load Balancer (`sports-booking-lb`)
 
-A Java 21 / Spring Boot 4.1.1 sports venue and seat-booking application fronted by a health-aware HTTP load balancer, live operations dashboard, traffic generator, and local JVM autoscaler.
+A Java 21 / Spring Boot sports venue seat-booking application backed by a health-aware HTTP load balancer, live operations dashboard, concurrent traffic generator, and local JVM autoscaler.
+
+## Live Demo
 
 
+- **Booking Portal:** https://murli-sports-booking-lb.onrender.com/
+- **Operations Dashboard:** https://murli-sports-booking-lb.onrender.com/dashboard.html
+
+> **Free-Tier Notice (Stable Hostname, Not Continuous Uptime):** Hosted on Render's $0/month Free tier (4 separate 512 MB / 0.1 CPU web services: 1 load balancer + 3 backends). Services sleep after 15 minutes of inactivity (~30–60s cold start per sleeping service), share 750 workspace hours/month, disable local JVM autoscaling (`BALANCER_AUTOSCALE_ENABLED=false`), and reset all in-memory bookings, metrics, and H2 seat data on sleep or restart.
+
+## Features
+
+- **Multi-Sport Booking Portal (`/`):** Book seats (`A1`–`D10`) across 5 sports venues, dates within 90 days, and 6 daily time intervals, with live cluster status and per-booking routing telemetry.
+- **Health-Aware Routing & Failover:** Supports `AUTO` (Round Robin under normal load; switches to Least Connections under high concurrency or degraded nodes), `ROUND_ROBIN`, `LEAST_CONNECTIONS`, and `WEIGHTED_ROUND_ROBIN` (`5:3:2`). Concurrent `/health` probes run every `3000 ms` (3 failures → unhealthy; 1 success → recovered) and fail fast with `503` when all backends are down.
+- **Validation & Concurrency Control:** Validates venues, dates, time slots, unique seat IDs, and attendee names (`400 Bad Request`), enforces atomic duplicate-seat conflict checks (`409 Conflict`), and protects admin endpoints with `X-Admin-Token` (`403 Forbidden`).
+- **Operations Dashboard (`/dashboard.html`) & Traffic Lab:** Live RPS chart, request distribution donut, recent request log, and configurable burst generator that triggers local JVM autoscaling (`Server-4..N`) when enabled.
 
 ## Architecture
 
-### Local Development Architecture
-- **Load Balancer (`load-balancer/`, default port `8080`)**:
-  - Serves the multi-sport booking UI (`/` and `/booking.html`) and live Pulse operations dashboard (`/dashboard.html`).
-  - Routes API/booking calls across healthy backends using `AUTO` (round robin under normal load; switches to least connections when any backend is unhealthy or average/peak concurrency rises), `ROUND_ROBIN`, `LEAST_CONNECTIONS`, or `WEIGHTED_ROUND_ROBIN` (`5:3:2` for base nodes, `1` for autoscaled nodes).
-  - Performs concurrent `/health` probes every `3000 ms` (`balancer.health-check-ms`), marking a backend unhealthy after 3 consecutive failures and restoring it on 1 successful probe. Fails fast with HTTP `503` when no backend is healthy.
-  - Runs an optional local `AutoScaler` that starts additional `backend-server` JVMs when Traffic Lab burst concurrency exceeds `requests-per-server` (default `30`, up to `max-servers` default `6`), reuses retired nodes, scales in after `30000 ms` idle, and shuts down managed child JVMs on exit.
-- **Backend Pool (`backend-server/`, default ports `8081`–`8083`)**:
-  - Independent Spring Boot + Spring Data JPA + in-memory H2 services exposing `/health`, `/api/hello`, `/api/data`, `POST /book`, `/api/seats`, and protected `DELETE /admin/seat-data`.
-  - Uses an atomic conditional SQL update (`SeatRepository.book`) to return `409 Conflict` if the same seat key is booked twice on that node.
-
-### Deployed Cloud Architecture (`render.yaml`)
-- On Render's $0 free tier (512 MB RAM / 0.1 CPU per web service), running multiple Spring Boot + Hibernate/H2 JVMs inside a single 512 MB container causes memory exhaustion.
-- The deployment configuration runs **1 `load-balancer` service + 3 `backend-server` services as separate Render free web services** connected via `BALANCER_BACKEND_1..3` over HTTPS, with `BALANCER_AUTOSCALE_ENABLED=false`, bounded Traffic Lab burst limits (`500` requests / `50` concurrency), extended read timeouts (`60000 ms`) for free-tier cold starts, and an auto-generated shared `BALANCER_ADMIN_TOKEN` secret.
-
-## Prerequisites
-
-- **Java 21+** (`JAVA_HOME`, `JAVA_BIN`, `PATH`, or a local `jdk21/` directory)
-- **Maven 3.9+** or each module's included `./mvnw` wrapper
-- **Optional:** `cloudflared` on `PATH` (or `CLOUDFLARED_BIN`) only if you explicitly opt in to a temporary local quick tunnel
-
-## Local Setup & Scripts
-
-### Option 1: Safe Start / Stop Scripts (Recommended)
-
-```bash
-./start-all.sh
+```mermaid
+flowchart LR
+    Client["Browser / Client"] -->|HTTPS| LB["Load Balancer (:8080)"]
+    LB -->|"/health · /book · /api/hello"| B1["Backend Server-1 (:8081 · JPA + H2)"]
+    LB -->|"/health · /book · /api/hello"| B2["Backend Server-2 (:8082 · JPA + H2)"]
+    LB -->|"/health · /book · /api/hello"| B3["Backend Server-3 (:8083 · JPA + H2)"]
+    LB -.->|"Local AutoScaler"| B4["Scaled Backends (:8084+)"]
 ```
 
-`start-all.sh` builds missing module JARs, discovers Java dynamically, starts `Server-1`–`Server-3` on `127.0.0.1:8081`–`8083` and the load balancer on `127.0.0.1:8080`, verifies `/health` on every process, and records only its own PIDs in `.run/`.
+| Environment | Topology | Autoscaling | Traffic Lab Caps | Read Timeout |
+| --- | --- | --- | --- | --- |
+| **Local (`start-all.sh`)** | 1 LB + 3 backend JVMs (`127.0.0.1`) | Enabled (up to 6 JVMs) | `10,000` req / `10,000` conc | `10,000 ms` |
+| **Render (`render.yaml`)** | 4 Docker web services (HTTPS) | Disabled (`false`) | `500` req / `50` conc | `60,000 ms` |
 
-Stop all processes started by this project cleanly (graceful `SIGTERM` to the load balancer first so `@PreDestroy` terminates any autoscaled child JVMs):
+## Local Setup
+
+**Prerequisites:** Java 21+ and Maven 3.9+ (or each module's `./mvnw`).
+
+### Quick Start (Recommended)
 
 ```bash
-./stop-all.sh
+./start-all.sh   # Builds missing JARs, starts Server-1..3 (:8081-8083) + LB (:8080), tracks PIDs in .run/
+./stop-all.sh    # Gracefully stops only project-tracked processes (and auto-scaled children)
 ```
 
-Opt-in temporary public tunnel (never modifies `README.md` or Git):
+- Booking Portal: `http://127.0.0.1:8080/`
+- Operations Dashboard: `http://127.0.0.1:8080/dashboard.html`
 
-```bash
-./start-all.sh --tunnel
-# or against an already-running cluster:
-./start-public-tunnel.sh
-```
-
-### Option 2: Manual Multi-Terminal Run
-
-Build both JARs first (required for local autoscaling):
+### Manual Start
 
 ```bash
 cd backend-server && ./mvnw -DskipTests package
 cd ../load-balancer && ./mvnw -DskipTests package
 ```
 
-Start 3 backend instances in separate terminals from `backend-server/` (setting `BACKEND_ADMIN_ALLOW_UNAUTHENTICATED=true` or a shared `BACKEND_ADMIN_TOKEN` if using demo reset locally):
+Run 3 backends from `backend-server/` (in separate terminals):
 
 ```bash
 PORT=8081 SERVER_NAME=Server-1 BACKEND_ADMIN_ALLOW_UNAUTHENTICATED=true ./mvnw spring-boot:run
@@ -67,79 +62,71 @@ PORT=8082 SERVER_NAME=Server-2 BACKEND_ADMIN_ALLOW_UNAUTHENTICATED=true ./mvnw s
 PORT=8083 SERVER_NAME=Server-3 BACKEND_ADMIN_ALLOW_UNAUTHENTICATED=true ./mvnw spring-boot:run
 ```
 
-Start the load balancer from `load-balancer/`:
+Run the load balancer from `load-balancer/`:
 
 ```bash
 BALANCER_ADMIN_ALLOW_UNAUTHENTICATED=true ./mvnw spring-boot:run
 ```
 
-Open:
-- Booking portal: `http://127.0.0.1:8080/`
-- Operations dashboard: `http://127.0.0.1:8080/dashboard.html`
+## API Endpoints
 
-## API Reference
+### Load Balancer (`:8080`)
 
-### Load Balancer Endpoints (`:8080`)
-- `GET /health` — Load balancer liveness text (`Load Balancer is running`) and `/actuator/health`.
-- `GET /api/sports` — Supported sports and venue metadata.
-- `GET /api/bookings/availability?venueId=...&date=YYYY-MM-DD` — Slot-level seat counts across the 6 daily time intervals.
-- `GET /api/bookings/seats?venueId=...&date=YYYY-MM-DD&time=...` — 40-seat arena map (`A1`–`D10`) with availability.
-- `POST /api/bookings` — Validates `venueId`/`sport`, `date`, `time`, `seats` (`A1`–`D10`, unique), and `customerName` (required, `<= 60` chars). Returns `200 OK` with routed backend telemetry, `400 Bad Request` on invalid input, `409 Conflict` on duplicate seats, or `503 Service Unavailable` when no backend is healthy.
-- `POST /book` — Legacy/compat single-seat form/query endpoint (`seat` required; returns `200`, `400`, `409`, or `503`).
-- `GET /api/proxy/{path}` — Forwards `GET` requests to a healthy backend (`503` if none healthy; preserves backend `4xx` responses without marking nodes unhealthy).
-- `GET /api/servers`, `GET /api/servers/events` — Active and retired backend statuses, active connections, request totals, and scaling events.
-- `GET /api/metrics`, `GET /api/metrics/requests` — Aggregate request totals, failure counts, average latency, rolling RPS, and recent requests.
-- `GET /api/config`, `PUT /api/config/algorithm` — Current routing strategy, effective algorithm, autoscaler configuration, and traffic burst caps.
-- `POST /api/traffic/generate` — Generates concurrent `GET /api/hello` load (`requests`, `concurrency`) and triggers `AutoScaler` when enabled.
-- `POST /api/admin/reset`, `GET /admin/stats` — Protected admin endpoints. Require `X-Admin-Token` matching `BALANCER_ADMIN_TOKEN` (returns `403 Forbidden` if missing/invalid or disabled when no token is configured unless `BALANCER_ADMIN_ALLOW_UNAUTHENTICATED=true` for local dev).
+| Endpoint | Description | Status Codes |
+| --- | --- | --- |
+| `GET /health`, `GET /actuator/health` | Liveness and health status | `200` |
+| `GET /api/sports` | Supported sports and venue metadata | `200` |
+| `GET /api/bookings/availability` | Open seat counts across 6 time slots (`venueId`, `date`) | `200`, `400` |
+| `GET /api/bookings/seats` | 40-seat availability map (`venueId`, `date`, `time`) | `200`, `400` |
+| `POST /api/bookings` | Validates and routes seat reservations | `200`, `400`, `409`, `503` |
+| `POST /book` | Legacy single-seat reservation endpoint | `200`, `400`, `409`, `503` |
+| `GET /api/proxy/{path}` | Health-aware `GET` proxy to backends | `200`, `4xx`, `503` |
+| `GET /api/servers`, `/api/servers/events` | Backend health states, connections, and scale events | `200` |
+| `GET /api/metrics`, `/api/metrics/requests` | Aggregate metrics, RPS, and recent requests | `200` |
+| `GET /api/config`, `PUT /api/config/algorithm` | Routing algorithm, autoscale config, and burst limits | `200`, `400` |
+| `POST /api/traffic/generate` | Concurrent `/api/hello` load generator | `200`, `400` |
+| `POST /api/admin/reset`, `GET /admin/stats` | Admin reset/stats (`X-Admin-Token` required) | `200`, `403` |
 
-### Backend Endpoints (`:8081`–`:8083`)
-- `GET /health`, `GET /api/hello`, `GET /api/data`, `GET /api/seats`
-- `POST /book` — Atomically marks seat booked in H2 (`200 OK`, `400 Bad Request`, or `409 Conflict` if already booked).
-- `DELETE /admin/seat-data` — Clears H2 seat records; requires `X-Admin-Token` when `BACKEND_ADMIN_TOKEN` is set (disabled with `403` otherwise unless `BACKEND_ADMIN_ALLOW_UNAUTHENTICATED=true`).
+### Backend Server (`:8081`–`:8083`)
+
+| Endpoint | Description | Status Codes |
+| --- | --- | --- |
+| `GET /health`, `GET /actuator/health` | Backend health probe | `200` |
+| `GET /api/hello`, `/api/data`, `/api/seats` | Sample backend APIs and H2 seat list | `200` |
+| `POST /book` | Atomically marks seat booked in H2 | `200`, `400`, `409` |
+| `DELETE /admin/seat-data` | Clears H2 seat records (`X-Admin-Token` required) | `200`, `403` |
 
 ## Configuration
 
-| Property | Env Variable | Default | Description |
-| --- | --- | --- | --- |
-| `server.port` | `PORT` | `8080` (`8081` backend) | HTTP listen port |
-| `balancer.backend-1..3` | `BALANCER_BACKEND_1..3` | `http://localhost:8081..8083` | Base backend URLs |
-| `balancer.health-check-ms` | `HEALTH_CHECK_INTERVAL_MS` | `3000` | Interval between parallel `/health` checks |
-| `balancer.http.connect-timeout-ms` | `BALANCER_CONNECT_TIMEOUT_MS` | `3000` | Backend HTTP connect timeout |
-| `balancer.http.read-timeout-ms` | `BALANCER_READ_TIMEOUT_MS` | `10000` | Backend HTTP read timeout |
-| `balancer.autoscale.enabled` | `BALANCER_AUTOSCALE_ENABLED` | `true` | Enable local JVM autoscaling |
-| `balancer.autoscale.requests-per-server` | `BALANCER_AUTOSCALE_REQUESTS_PER_SERVER` | `30` | Concurrency threshold per backend node |
-| `balancer.autoscale.max-servers` | `BALANCER_AUTOSCALE_MAX_SERVERS` | `6` | Maximum active backend nodes |
-| `balancer.autoscale.scale-in-idle-ms` | `BALANCER_AUTOSCALE_SCALE_IN_IDLE_MS` | `30000` | Idle time before scaling down extra nodes |
-| `balancer.traffic.max-requests` | `BALANCER_MAX_TRAFFIC_REQUESTS` | `10000` | Max requests per Traffic Lab burst |
-| `balancer.traffic.max-concurrency` | `BALANCER_MAX_TRAFFIC_CONCURRENCY` | `10000` | Max concurrency per Traffic Lab burst |
-| `balancer.admin.token` | `BALANCER_ADMIN_TOKEN` | _(empty)_ | Shared secret required in `X-Admin-Token` |
-| `balancer.admin.allow-unauthenticated` | `BALANCER_ADMIN_ALLOW_UNAUTHENTICATED` | `false` | Local-only opt-in when no token is configured |
+| Property | Env Variable | Default |
+| --- | --- | --- |
+| `server.port` | `PORT` | `8080` (`8081` backend) |
+| `balancer.backend-1..3` | `BALANCER_BACKEND_1..3` | `http://localhost:8081..8083` |
+| `balancer.health-check-ms` | `HEALTH_CHECK_INTERVAL_MS` | `3000` |
+| `balancer.http.connect-timeout-ms` | `BALANCER_CONNECT_TIMEOUT_MS` | `3000` |
+| `balancer.http.read-timeout-ms` | `BALANCER_READ_TIMEOUT_MS` | `10000` |
+| `balancer.autoscale.enabled` | `BALANCER_AUTOSCALE_ENABLED` | `true` |
+| `balancer.autoscale.requests-per-server` | `BALANCER_AUTOSCALE_REQUESTS_PER_SERVER` | `30` |
+| `balancer.autoscale.max-servers` | `BALANCER_AUTOSCALE_MAX_SERVERS` | `6` |
+| `balancer.autoscale.scale-in-idle-ms` | `BALANCER_AUTOSCALE_SCALE_IN_IDLE_MS` | `30000` |
+| `balancer.traffic.max-requests` | `BALANCER_MAX_TRAFFIC_REQUESTS` | `10000` |
+| `balancer.traffic.max-concurrency` | `BALANCER_MAX_TRAFFIC_CONCURRENCY` | `10000` |
+| `balancer.admin.token` | `BALANCER_ADMIN_TOKEN` / `BACKEND_ADMIN_TOKEN` | _(empty)_ |
+| `balancer.admin.allow-unauthenticated` | `BALANCER_ADMIN_ALLOW_UNAUTHENTICATED` / `BACKEND_ADMIN_ALLOW_UNAUTHENTICATED` | `false` |
 
-## Tests & CI
-
-Run both module test suites and package builds:
+## Tests, CI & Deployment
 
 ```bash
 cd backend-server && ./mvnw -B test package
 cd ../load-balancer && ./mvnw -B test package
 ```
 
-GitHub Actions CI is configured in [.github/workflows/ci.yml](.github/workflows/ci.yml) to test and package both modules on JDK 21.
+- **Automated Tests & CI:** `backend-server` runs 4 tests and `load-balancer` runs 13 tests; [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs both modules on JDK 21.
+- **Render Blueprint:** [`render.yaml`](render.yaml) deploys 4 Docker services using [`Dockerfile`](Dockerfile) and [`deploy/container-entrypoint.sh`](deploy/container-entrypoint.sh), with Render auto-generating and sharing `BALANCER_ADMIN_TOKEN`.
 
-## Cloud Deployment (Render Free Tier)
+## Limitations
 
-Render offers **$0/month** free web services without a credit card:
-- **Limits & Behavior:** Each free web service receives **512 MB RAM**, **0.1 shared CPU**, and shares **750 free instance-hours/month** across the workspace. Free web services **sleep after 15 minutes of inactivity** and take ~30–60 seconds to cold-start on the next request; local disk and in-memory state reset on sleep or restart.
-- **How to Deploy at $0:**
-  1. Push the feature branch to `murli0007/sports-booking-lb` and open/merge into `main` on GitHub.
-  2. Sign in to [Render](https://dashboard.render.com/) (free account, no payment method required), select **New → Blueprint**, connect `murli0007/sports-booking-lb`, and apply [render.yaml](render.yaml).
-  3. Confirm `BALANCER_BACKEND_1`, `BALANCER_BACKEND_2`, and `BALANCER_BACKEND_3` on `murli-sports-booking-lb` match the exact `https://<service>.onrender.com` URLs Render assigns to the 3 backend services.
-  4. Wait for all 4 services to pass `/health`, then open the `murli-sports-booking-lb` URL (`/` and `/dashboard.html`).
-
-## Current Limitations
-
-- **In-memory state (not persistent):** Load-balancer reservations, traffic metrics, and backend H2 seat records live in memory and reset on restart or cloud sleep.
-- **Cross-process duplicate boundary:** Simultaneous duplicate reservations are prevented atomically inside the single load-balancer JVM (`BookingService`) and inside each individual backend's H2 `SeatRepository`. Independent backend processes do **not** share a database with each other—clients bypassing the load balancer across separate backends or running multiple load-balancer replicas would require shared external persistence (e.g., PostgreSQL).
-- **Multi-seat backend propagation:** Multi-seat reservations route one `/book` call per seat without distributed two-phase commit; if a backend fails mid-request, `BookingService` rolls back its reservation and returns `503` without compensating earlier seat writes on H2.
-- **Not production-ready:** Intended as a Computer Networks demonstration project; production scaling should use shared external persistence and container orchestration (e.g., Kubernetes) rather than spawning child JVMs.
+- **In-memory state:** Bookings, traffic metrics, and per-backend H2 records reset on restart or Render idle sleep.
+- **Cross-process boundary:** Duplicate bookings are prevented atomically inside the single load-balancer JVM and per individual backend H2 instance, not across separate backend databases if requests bypass the load balancer or span multiple load-balancer replicas without a shared database (e.g., PostgreSQL).
+- **Multi-seat writes:** Multi-seat reservations send one `/book` call per seat without distributed two-phase commit; if a backend fails mid-booking, the load balancer rolls back its reservation and returns `503`.
+- **Portfolio / PBL scope:** Designed as a Computer Networks demonstration project rather than a production deployment.
