@@ -2,7 +2,7 @@
 
 A Java 21 / Spring Boot 4.1.1 sports venue and seat-booking application fronted by a health-aware HTTP load balancer, live operations dashboard, traffic generator, and local JVM autoscaler.
 
-> **Deployment status & $0 hosting:** Render Blueprint configuration ([render.yaml](render.yaml), [Dockerfile](Dockerfile), [deploy/container-entrypoint.sh](deploy/container-entrypoint.sh)) is prepared for Render's **$0 Free Web Service tier** (no credit card required). Because no Render account/API integration is connected in this environment, the live public `https://*.onrender.com` URLs are pending the final Blueprint connection step (see [Cloud Deployment (Render Free Tier)](#cloud-deployment-render-free-tier)). Temporary `trycloudflare.com` quick tunnels are strictly opt-in for local demos and are not persisted here.
+
 
 ## Architecture
 
